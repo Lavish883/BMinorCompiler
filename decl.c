@@ -3,6 +3,8 @@
 #include "decl.h"
 #include "type.h"
 #include "helpers.h"
+#include "param_list.h"
+#include "stmt.h"
 
 struct decl* decl_create(char* name, struct type* type, struct expr* value, struct stmt* code, struct decl* next) {
     struct decl* d = malloc(sizeof(struct decl));
@@ -46,7 +48,7 @@ void decl_resolve(struct decl* d) {
     scope_bind(d->name, d->symbol);
     if (d->code) {
         scope_enter();
-        param_list_resolve(d->type->params);
+        type_resolve(d->type);
         stmt_resolve(d->code);
         scope_exit();
     }

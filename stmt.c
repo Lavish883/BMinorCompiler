@@ -112,14 +112,53 @@ void stmt_print(struct stmt* s, int level) {
     }
     stmt_print(s->next, level);
 }
-// int x;
-// if (x == 0) {
-//
-// }
-// This is invalid, we want to record x's
-//
-// if_ast
-//     expr
-//         left: x
-//         right: 0
-//         kind: EQUAL
+
+
+
+void stmt_resolve(struct stmt *s) {
+    if (!s) return;
+    switch (s->kind) {
+        case STMT_EXPR:
+            expr_resolve(s->expr);
+            break;
+        case STMT_DECL:
+            decl_resolve(s->decl);
+            break;
+        case STMT_IF:
+            scope_exit();
+                stmt_resolve(s->body);
+            scope_exit();
+            break;
+        case STMT_IF_ELSE:
+            scope_enter();
+                stmt_resolve(s->body);
+            scope_exit();
+
+            scope_enter();
+                stmt_resolve(s->else_body);
+            scope_exit();
+            break;
+        case STMT_FOR:
+            scope_enter();
+                expr_resolve(s->init_expr);
+                expr_resolve(s->expr);
+                expr_resolve(s->next_expr);
+                scope_enter();
+                    stmt_resolve(s->body);
+                scope_exit();
+            scope_exit();
+            break;
+        case STMT_PRINT:
+            expr_resolve(s->expr);
+            break;
+        case STMT_RETURN:
+            expr_resolve(s->expr);
+            break;
+        case STMT_BLOCK:
+            scope_enter();
+                stmt_resolve(s->body);
+            scope_exit();
+            break;
+    }
+}
+

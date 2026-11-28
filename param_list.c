@@ -28,22 +28,22 @@ void param_list_print(struct param_list* a, int indent) {
 
 void param_list_resolve(struct param_list* p_list, int which) {
     if (!p_list) return;
-    p_list->symbol = symbol_create(1, p_list->type, p_list->name);
-    p_list->symbol->which = which;
+    p_list->symbol = symbol_create(SYMBOL_LOCAL, p_list->type, p_list->name);
+    p_list->symbol->which = which;    
     scope_bind(p_list->name, p_list->symbol);
     param_list_resolve(p_list->next, which + 1);
 }
 
-void foo(int bar) {
-    bar++;
-    printf(bar);
-}
+// void foo(int bar) {
+//     bar++;
+//     printf(bar);
+// }
 
-int main() {
-    int bar = 3;
-    int baz = 4;
-    foo(4);
-}
+// int main() {
+//     int bar = 3;
+//     int baz = 4;
+//     foo(4);
+// }
 
 // main
 //     int_decl baz 4

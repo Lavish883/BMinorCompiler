@@ -15,7 +15,7 @@ FLEX = flex
 BISON = bison
 
 ### NOTE: keep artifact the first recipe
-$(ARTIFACT): scanner.out.o parser.out.o main.o type.o expr.o stmt.o decl.o param_list.o helpers.o
+$(ARTIFACT): scanner.out.o parser.out.o main.o type.o expr.o stmt.o decl.o param_list.o helpers.o symbol.o stack.o hash_table.o
 	$(CC) $^ -o $@ -lm
 
 ### out recipes
@@ -53,8 +53,8 @@ rebuild: FORCE_PHONY
 	$(MAKE)
 
 ### all sources the build needs
-SOURCES = main.c decl.c expr.c stmt.c type.c param_list.c helpers.c
-HEADERS = decl.h expr.h stmt.h type.h param_list.h helpers.h symbol.h
+SOURCES = main.c decl.c expr.c stmt.c type.c param_list.c helpers.c symbol.c stack.c hash_table.c
+HEADERS = decl.h expr.h stmt.h type.h param_list.h helpers.h symbol.h stack.h hash_table.h
 
 ZIPNAME = Group1_CC_A$(ASSIGN)
 zip: Makefile $(SOURCES) $(HEADERS) scanner.flex parser.bison tests README.md

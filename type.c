@@ -49,3 +49,14 @@ void type_print(struct type* t, int indent) {
         printf(")");
     }
 }
+
+void type_resolve(struct type *t) {
+    if (!t) return;
+    if (t->kind == TYPE_FUNCTION) {
+        param_list_resolve(t->params, 0);
+    }
+    type_resolve(t->subtype);
+    // else if (t->kind == AUTO) {
+    //     // TODO
+    // }
+}

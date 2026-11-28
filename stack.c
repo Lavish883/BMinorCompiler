@@ -1,3 +1,6 @@
+#include "stack.h"
+#include <stdio.h>
+#include <stdlib.h>
 
 struct stack* stack_create() {
     struct stack* stk = (struct stack*)malloc(sizeof(struct stack));
@@ -17,12 +20,7 @@ struct stack* stack_create() {
     return stk;
 }
 
-// capacity = 400 + 10
-//
-// top = 399
-// stack_push
-
-void stack_push(stack* stk, void* item) {
+void stack_push(struct stack* stk, void* item) {
     if (stk->top + 1 >= stk->capacity) {
         void** new_arr = realloc(stk->items, sizeof(void*) * (stk->capacity + 10));
         if (new_arr == NULL) {
@@ -35,27 +33,19 @@ void stack_push(stack* stk, void* item) {
     stk->items[++stk->top] = item;
 }
 
-//   top = 1
-//
-//   2
-//   1
-//   7 <- items
-
-void* stack_pop(stack* stk) {
+void* stack_pop(struct stack* stk) {
     if (stk->top < 0) return NULL;
     void* elem = stk->items[stk->top--];
     return elem;
 }
-size_t stack_size(stack* stk) { return (size_t)(stk->top + 1); }
+
+int stack_size(struct stack* stk) { return (int)(stk->top + 1); }
 // # of items on stack
-void* stack_item(size_t position) {
-    if (position > top) {
+
+void* stack_item(struct stack* stk, int position) {
+    if (position > stk->top) {
         printf("Stack indexing error.");
         return NULL;
     }
     return stk->items[position];
 }
-/* Returns a pointer to the item at the specified
-position, without removing it from the stack.
-0 indicates the bottom of stack;
-stack_size()-1 indicates the top of stack */

@@ -29,5 +29,6 @@ struct type {
 
 struct type * type_create( type_t kind, struct type *subtype, struct param_list *params, long long array_size, bool size_defined);
 void          type_print( struct type *t, int indent );
+void type_resolve(struct type *t);
 
 #endif
