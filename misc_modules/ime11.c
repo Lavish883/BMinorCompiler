@@ -12,10 +12,10 @@ bool type_equals(struct type *a, struct type *b)
     if (a == NULL && b == NULL) {
         return true;
     }
-    if ((a != NULL && b == NULL) || (a == NULL && b != NULL) {
+    if ((a != NULL && b == NULL) || (a == NULL && b != NULL)) {
         return false;
     }
-    if ((a != NULL && b == NULL) || (a == NULL && b != NULL) {
+    if ((a != NULL && b == NULL) || (a == NULL && b != NULL)) {
         return false;
     }
     // different root types

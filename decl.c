@@ -48,7 +48,7 @@ void decl_resolve(struct decl* d) {
     scope_bind(d->name, d->symbol);
     if (d->code) {
         scope_enter();
-        type_resolve(d->type);
+        param_list_resolve(d->type->params, 0);
         stmt_resolve(d->code);
         scope_exit();
     }
