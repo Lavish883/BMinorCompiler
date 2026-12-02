@@ -260,3 +260,109 @@ void expr_resolve(struct expr* e) {
         expr_resolve(e->right);
     }
 }
+
+struct type* expr_typecheck(struct expr* e) {
+    if (!e) return NULL;
+    struct type* lt = expr_typecheck(e->left);
+    struct type* rt = expr_typecheck(e->right);
+    struct type* result;
+    switch (e->kind) {
+        case EXPR_INTEGER_LITERAL:
+            // type_t kind, struct type *subtype, struct param_list *params, long long array_size, bool size_defined
+            result = type_create(TYPE_INTEGER, 0, 0, 0, false);
+            break;
+        case EXPR_STRING_LITERAL:
+            result = type_create(TYPE_STRING, 0, 0, 0, false);
+            break;
+        case EXPR_ADD:
+            if (!(lt->kind == TYPE_INTEGER || lt->kind == TYPE_DOUBLE)) {
+                /* display an error */
+                printf("Error: Invalid type for addition operation: ");
+                type_print(lt, 0);
+                printf("\n");
+                exit(1);
+            }
+            if (!(rt->kind == TYPE_INTEGER || rt->kind == TYPE_DOUBLE)) {
+                /* display an error */
+                printf("Error: Invalid type for addition operation: ");
+                type_print(rt, 0);
+                printf("\n");
+                exit(1);
+            }
+            if (lt->kind != rt->kind) {
+                printf("Attempting to add 2 unequal types");
+            }
+            break;
+        case EXPR_SUB:
+            break;
+        case EXPR_ASSIGN:
+            break;
+        case EXPR_OR:
+            break;
+        case EXPR_AND:
+            break;
+        case EXPR_LESS:
+            break;
+        case EXPR_LESS_EQUAL:
+            break;
+        case EXPR_GREATER:
+            break;
+        case EXPR_GREATER_EQUAL:
+            break;
+        case EXPR_EQUAL:
+        case EXPR_NOT_EQUAL:
+            if (!type_equals(lt, rt)) {
+                /* display an error */
+            }
+            if (lt->kind == TYPE_VOID ||
+                lt->kind == TYPE_ARRAY ||
+                lt->kind == TYPE_FUNCTION) {
+                /* display an error */
+            }
+            result = type_create(TYPE_BOOLEAN, 0, 0);
+            break;
+        case EXPR_MUL:
+            break;
+        case EXPR_DIV:
+            break;
+        case EXPR_MODULO:
+            break;
+        case EXPR_POWER:
+            break;
+        case EXPR_POSITIVE:
+            break;
+        case EXPR_NEGATIVE:
+            break;
+        case EXPR_NOT:
+            break;
+        case EXPR_HASH:
+            break;
+        case EXPR_POST_INC:
+            break;
+        case EXPR_POST_DEC:
+            break;
+        case EXPR_ARRAY_ACCESS:
+            break;
+        case EXPR_NAME:
+            break;
+        case EXPR_DOUBLE_LITERAL:
+            break;
+        case EXPR_BOOLEAN_LITERAL:
+            break;
+        case EXPR_CHAR_LITERAL:
+            break;
+        case EXPR_ARRAY_INIT:
+            break;
+        case EXPR_ARRAY_ITEM:
+            break;
+        case EXPR_CALL:
+            break;
+        case EXPR_ARG:
+            break;
+        case EXPR_GROUP:
+            break;
+    }
+    type_delete(lt);
+    type_delete(rt);
+    return result;
+}

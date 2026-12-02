@@ -70,5 +70,5 @@ struct expr* expr_create_array_item(struct expr* element, struct expr* next);
 void expr_print(struct expr* e, int indent);
 
 void expr_resolve(struct expr* e);
-
+struct type * expr_typecheck( struct expr *e );
 #endif

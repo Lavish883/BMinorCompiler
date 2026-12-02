@@ -113,9 +113,7 @@ void stmt_print(struct stmt* s, int level) {
     stmt_print(s->next, level);
 }
 
-
-
-void stmt_resolve(struct stmt *s) {
+void stmt_resolve(struct stmt* s) {
     if (!s) return;
     switch (s->kind) {
         case STMT_EXPR:
@@ -126,26 +124,26 @@ void stmt_resolve(struct stmt *s) {
             break;
         case STMT_IF:
             scope_exit();
-                stmt_resolve(s->body);
+            stmt_resolve(s->body);
             scope_exit();
             break;
         case STMT_IF_ELSE:
             scope_enter();
-                stmt_resolve(s->body);
+            stmt_resolve(s->body);
             scope_exit();
 
             scope_enter();
-                stmt_resolve(s->else_body);
+            stmt_resolve(s->else_body);
             scope_exit();
             break;
         case STMT_FOR:
             scope_enter();
-                expr_resolve(s->init_expr);
-                expr_resolve(s->expr);
-                expr_resolve(s->next_expr);
-                scope_enter();
-                    stmt_resolve(s->body);
-                scope_exit();
+            expr_resolve(s->init_expr);
+            expr_resolve(s->expr);
+            expr_resolve(s->next_expr);
+            scope_enter();
+            stmt_resolve(s->body);
+            scope_exit();
             scope_exit();
             break;
         case STMT_PRINT:
@@ -156,9 +154,84 @@ void stmt_resolve(struct stmt *s) {
             break;
         case STMT_BLOCK:
             scope_enter();
-                stmt_resolve(s->body);
+            stmt_resolve(s->body);
             scope_exit();
             break;
     }
 }
 
+void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
+    struct type* t;
+    switch (s->kind) {
+        case STMT_DECL:
+            decl_typecheck(s->decl);
+            break;
+        case STMT_EXPR:
+            t = expr_typecheck(s->expr);
+            type_delete(t);
+            break;
+        case STMT_IF_ELSE: {
+            t = expr_typecheck(s->expr);
+            if (t->kind != TYPE_BOOLEAN) {
+                printf("Error: if condition must be boolean Check expression: ");
+                expr_print(s->expr, 0);
+                printf("\n");
+                exit(1);
+            }
+            type_delete(t);
+            stmt_typecheck(s->body, NULL);
+            stmt_typecheck(s->else_body, NULL);
+            break;
+        }
+        case STMT_FOR: {
+            type_delete(expr_typecheck(s->init_expr));
+            t = expr_typecheck(s->expr);
+            if (t->kind != TYPE_BOOLEAN) {
+                printf("Error: condition must be boolean. Check expression: ");
+                expr_print(s->expr, 0);
+                printf("\n");
+                exit(1);
+            }
+            type_delete(expr_typecheck(s->next_expr));
+            stmt_typecheck(s->body, NULL);
+            break;
+        }
+        case STMT_PRINT: {
+            type_delete(expr_typecheck(s->expr));
+            break;
+        }
+        case STMT_RETURN: {
+            if (!func_sym) {
+                printf("Error: No symbol provided to check return type: ");
+                expr_print(s->expr, 0);
+                printf("\n");
+                exit(1);
+            }
+            t = expr_typecheck(s->expr);
+            if (!type_equals(t, func_sym->type)) {
+                printf("Error: Return expression type doesn't match function return type: ");
+                expr_print(s->expr, 0);
+                printf("\n");
+                exit(1);
+            }
+            type_delete(expr_typecheck(s->expr));
+            break;
+        }
+        case STMT_BLOCK: {
+            stmt_typecheck(s->body, NULL);
+            break;
+        }
+        case STMT_IF: {
+            t = expr_typecheck(s->expr);
+            if (t->kind != TYPE_BOOLEAN) {
+                printf("Error: if condition must be boolean Check expression: ");
+                expr_print(s->expr, 0);
+                printf("\n");
+                exit(1);
+            }
+            type_delete(t);
+            stmt_typecheck(s->body, NULL);
+            break;
+        }
+    }
+}

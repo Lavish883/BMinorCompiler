@@ -34,6 +34,52 @@ void param_list_resolve(struct param_list* p_list, int which) {
     param_list_resolve(p_list->next, which + 1);
 }
 
+/*
+    (*) Note: param_list_typecheck is a helper function that is called by 
+    decl_typecheck to determine whether the parameter list in a function prototype 
+    declaration matches the parameter list in the function implementation declaration. It’s also 
+    called by expr_typecheck to determine whether the parameter list in a function call 
+    expression matches the parameter list in the function declaration. 
+    If you prefer, you may implement two separate functions (e.g., param_list_compare 
+    called by decl_typecheck, and param_list_fcall_compare called by 
+    expr_typecheck.) 
+*/
+
+void param_list_compare(struct param_list* decl_p_list, struct symbol* fn_symbol) {
+    struct param_list* decl_list_head = decl_p_list;
+    struct param_list* def_p_list = fn_symbol->type->params;
+    while(decl_p_list && def_p_list) {
+        if(!type_equals(decl_p_list->type, def_p_list->type)) {
+            printf("Error: Function definition types do not match function declaration types");
+            printf("\n\tDefinition list:");
+            param_list_print(fn_symbol->type->params, 0);
+            printf("\n\tDeclaration list:");
+            param_list_print(decl_list_head, 0);
+            printf("\n");
+            exit(1);
+        }
+        decl_p_list = decl_p_list->next;
+    }
+}
+
+// Compares param list definition and arg param list
+void param_list_fcall_compare(struct param_list* arg_p_list, struct symbol* fn_symbol) {
+    struct param_list* arg_list_head = arg_p_list;
+    struct param_list* def_p_list = fn_symbol->type->params;
+    while(arg_p_list && def_p_list) {
+        if(!type_equals(arg_p_list->type, def_p_list->type)) {
+            printf("Error: Function definition types do not match function argument types");
+            printf("\n\tDefinition list:");
+            param_list_print(fn_symbol->type->params, 0);
+            printf("\n\tArg list:");
+            param_list_print(arg_list_head, 0);
+            printf("\n");
+            exit(1);
+        }
+        arg_p_list = arg_p_list->next;
+    }
+}
+
 // void foo(int bar) {
 //     bar++;
 //     printf(bar);

@@ -54,3 +54,18 @@ void decl_resolve(struct decl* d) {
     }
     decl_resolve(d->next);
 }
+
+void decl_typecheck(struct decl* d) {
+    if (!d) return;
+    if (d->value) {
+        struct type* t;
+        t = expr_typecheck(d->value);
+        if (!type_equals(t, d->symbol->type)) {
+            printf("Error: %s initializer type doesn't match the declared type\n", d->name);
+            exit(1);
+        }
+    } else if (d->code) {
+        stmt_typecheck(d->code, d->symbol);
+    }
+    decl_typecheck(d->next);
+}
