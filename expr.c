@@ -253,13 +253,14 @@ void expr_print(struct expr* e, int indent) {
 
 void expr_resolve(struct expr* e) {
     if (!e) return;
-    if (e->kind == EXPR_NAME) {
+    if (e->kind == EXPR_NAME || e->kind == EXPR_ARRAY_INIT) {
         e->symbol = scope_lookup(e->name);
     } else {
         expr_resolve(e->left);
         expr_resolve(e->right);
     }
 }
+
 
 struct type* expr_typecheck(struct expr* e) {
     if (!e) return NULL;
@@ -274,86 +275,202 @@ struct type* expr_typecheck(struct expr* e) {
         case EXPR_STRING_LITERAL:
             result = type_create(TYPE_STRING, 0, 0, 0, false);
             break;
+        case EXPR_SUB:
         case EXPR_ADD:
+        case EXPR_MUL:
+        case EXPR_DIV:
             if (!(lt->kind == TYPE_INTEGER || lt->kind == TYPE_DOUBLE)) {
                 /* display an error */
-                printf("Error: Invalid type for addition operation: ");
+                printf("Error: Invalid type for arithmetic operation: ");
                 type_print(lt, 0);
                 printf("\n");
                 exit(1);
             }
             if (!(rt->kind == TYPE_INTEGER || rt->kind == TYPE_DOUBLE)) {
                 /* display an error */
-                printf("Error: Invalid type for addition operation: ");
+                printf("Error: Invalid type for arithmetic operation: ");
                 type_print(rt, 0);
                 printf("\n");
                 exit(1);
             }
             if (lt->kind != rt->kind) {
-                printf("Attempting to add 2 unequal types");
+                printf("Attempting to do arithmetic on 2 unequal types");
             }
-            break;
-        case EXPR_SUB:
-            break;
+            result = type_copy(lt);
         case EXPR_ASSIGN:
-            break;
+            if (type_equals(lt, rt))
+                result = type_copy(lt);
+
+            printf("Error: Mismatched types for assignment expression");
+            printf("\n\tExpected: ");
+            type_print(lt, 0);
+            printf("\n\tFound: ");
+            type_print(rt, 0);
+            printf("\n");
+            exit(1);
         case EXPR_OR:
+        case EXPR_AND: {
+            if (lt->kind != TYPE_BOOLEAN) {
+                printf("Error: Invalid type for logical operation: ");
+                type_print(lt, 0);
+                printf("\n");
+                exit(1);
+            }
+            if (rt->kind != TYPE_BOOLEAN) {
+                printf("Error: Invalid type for logical operation: ");
+                type_print(rt, 0);
+                printf("\n");
+                exit(1);
+            }
+            result = type_create(TYPE_BOOLEAN, 0, 0, 0, false);
             break;
-        case EXPR_AND:
-            break;
+        }
         case EXPR_LESS:
-            break;
         case EXPR_LESS_EQUAL:
-            break;
         case EXPR_GREATER:
-            break;
         case EXPR_GREATER_EQUAL:
-            break;
-        case EXPR_EQUAL:
-        case EXPR_NOT_EQUAL:
-            if (!type_equals(lt, rt)) {
+            if (!(lt->kind == TYPE_INTEGER || lt->kind == TYPE_DOUBLE)) {
                 /* display an error */
+                printf("Error: Invalid type for comparison operation: ");
+                type_print(lt, 0);
+                printf("\n");
+                exit(1);
+            }
+            if (!(rt->kind == TYPE_INTEGER || rt->kind == TYPE_DOUBLE)) {
+                /* display an error */
+                printf("Error: Invalid type for comparison operation: ");
+                type_print(rt, 0);
+                printf("\n");
+                exit(1);
+            }
+            if (lt->kind != rt->kind) {
+                printf("Attempting to do comparison on 2 unequal types");
+            }
+            result = type_copy(lt);
+
+        case EXPR_EQUAL:
+        case EXPR_NOT_EQUAL: {
+            if (!type_equals(lt, rt)) {
+                printf("Error: Mismatched types for equality expression");
+                printf("\n\tLeft: ");
+                type_print(lt, 0);
+                printf("\n\tRight: ");
+                type_print(rt, 0);
+                printf("\n");
+                exit(1);
             }
             if (lt->kind == TYPE_VOID ||
                 lt->kind == TYPE_ARRAY ||
                 lt->kind == TYPE_FUNCTION) {
-                /* display an error */
+                printf("Error: Invalid type for equality expression: ");
+                type_print(lt, 0);
+                printf("\n");
+                exit(1);
             }
-            result = type_create(TYPE_BOOLEAN, 0, 0);
+            result = type_create(TYPE_BOOLEAN, 0, 0, 0, false);
             break;
-        case EXPR_MUL:
-            break;
-        case EXPR_DIV:
-            break;
+        }
         case EXPR_MODULO:
+            if (lt->kind != TYPE_INTEGER || rt->kind != TYPE_INTEGER) {
+                printf("Error: Modulus operator requires two integer operands: ");
+                expr_print(e, 0);
+                printf("\n");
+                exit(1);
+            }
+
+            result = type_copy(lt);
             break;
         case EXPR_POWER:
+            if ((lt->kind != TYPE_INTEGER && lt->kind != TYPE_DOUBLE) || rt->kind != TYPE_INTEGER) {
+                printf("Error: Exponent operator requires a numeric base and an integer power: ");
+                expr_print(e, 0);
+                printf("\n");
+                exit(1);
+            }
+
+            result = type_copy(lt);
             break;
         case EXPR_POSITIVE:
+        case EXPR_NEGATIVE: {
+            if (lt->kind != TYPE_INTEGER && lt->kind != TYPE_DOUBLE) {
+                printf("Error: Unary plus/minus operator requires a numeric operand: ");
+                expr_print(e, 0);
+                printf("\n");
+                exit(1);
+            }
+            result = type_copy(lt);
             break;
-        case EXPR_NEGATIVE:
+        }
+        case EXPR_NOT: {
+            if (lt->kind != TYPE_BOOLEAN) {
+                printf("Error: Unary not operator requires a boolean operand: ");
+                expr_print(e, 0);
+                printf("\n");
+                exit(1);
+            }
+            result = type_copy(lt);
             break;
-        case EXPR_NOT:
+        }
+        case EXPR_HASH: {
+            if (lt->kind != TYPE_ARRAY) {
+                printf("Error: Hash operator requires an array operand: ");
+                expr_print(e, 0);
+                printf("\n");
+                exit(1);
+            }
             break;
-        case EXPR_HASH:
-            break;
-        case EXPR_POST_INC:
-            break;
+        }
         case EXPR_POST_DEC:
+        case EXPR_POST_INC: {
+            if (lt->kind != TYPE_INTEGER) {
+                printf("Error: Post-increment and decrement operators requires an integer operand: ");
+                expr_print(e, 0);
+                printf("\n");
+                exit(1);
+            }
             break;
-        case EXPR_ARRAY_ACCESS:
+        }
+        case EXPR_ARRAY_ACCESS: {
+            if (lt->kind == TYPE_ARRAY) {
+                if (rt->kind != TYPE_INTEGER) {
+                    printf("Error: Array index must be an integer: ");
+                    expr_print(e, 0);
+                    printf("\n");
+                    exit(1);
+                }
+                result = type_copy(lt->subtype);
+            } else {
+                printf("Error: Attempting to index a non-array type: ");
+                expr_print(e, 0);
+                printf("\n");
+                exit(1);
+            }
             break;
+        }
         case EXPR_NAME:
+            result = type_copy(e->symbol->type);
             break;
         case EXPR_DOUBLE_LITERAL:
+            result = type_create(TYPE_DOUBLE, 0, 0, 0, false);
             break;
         case EXPR_BOOLEAN_LITERAL:
+            result = type_create(TYPE_BOOLEAN, 0, 0, 0, false);
             break;
         case EXPR_CHAR_LITERAL:
+            result = type_create(TYPE_CHARACTER, 0, 0, 0, false);
             break;
         case EXPR_ARRAY_INIT:
+            struct expr* current = e->next;
+            while (current) {
+                struct type* current_type = expr_typecheck(current);
+                
+
+                current = current->next;
+            }
+
             break;
         case EXPR_ARRAY_ITEM:
+
             break;
         case EXPR_CALL:
             break;
