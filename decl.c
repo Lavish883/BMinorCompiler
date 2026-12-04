@@ -55,14 +55,63 @@ void decl_resolve(struct decl* d) {
     decl_resolve(d->next);
 }
 
+void array_init_typecheck(struct expr* e, struct type* type_expected, const char* name) {
+    if (!e || !type_expected || !name) return;
+
+    if (type_expected->kind != TYPE_ARRAY) {
+        printf("Error: %s is not an array type\n", name);
+        exit(1);
+    }
+
+    struct type* subtype = type_expected->subtype;
+    struct expr* current = e->next; // 1st element (ARRAY_INIT -> next -> ...)
+    long long count = 0;
+    
+    while (current) {
+        struct expr* elem = current->left;
+
+        if (elem->kind == EXPR_ARRAY_INIT) {
+            array_init_typecheck(elem, subtype, name);
+        } else {
+            struct type* t = expr_typecheck(elem);
+            if (!type_equals(t, subtype)) {
+                printf("Error: %s: element %lld has type ", name, count);
+                type_print(t, 0);
+                printf(", expected ");
+                type_print(subtype, 0);
+                printf("\n");
+                exit(1);
+            }
+            type_delete(t);
+        }
+        count++;
+        current = current->next;
+    }
+
+    if (type_expected->size_defined && count != type_expected->array_size) {
+        printf("Error: %s: array size mismatch, expected %lld elements, got %lld\n", name, type_expected->array_size, count);
+        exit(1);
+    }
+
+    if (count > 0 && !type_expected->size_defined) {
+        type_expected->array_size = count;
+        type_expected->size_defined = true;
+    }
+}
+
 void decl_typecheck(struct decl* d) {
     if (!d) return;
     if (d->value) {
         struct type* t;
-        t = expr_typecheck(d->value);
-        if (!type_equals(t, d->symbol->type)) {
-            printf("Error: %s initializer type doesn't match the declared type\n", d->name);
-            exit(1);
+        if (d->value->kind == EXPR_ARRAY_INIT) {
+            array_init_typecheck(d->value, d->symbol->type, d->name);
+        } else {
+            t = expr_typecheck(d->value);
+            if (!type_equals(t, d->symbol->type)) {
+                printf("Error: %s initializer type doesn't match the    declared type\n", d->name);
+                exit(1);
+            }
+            type_delete(t);
         }
     } else if (d->code) {
         stmt_typecheck(d->code, d->symbol);
