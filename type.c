@@ -50,12 +50,16 @@ void type_print(struct type* t, int indent) {
         printf(")");
     }
 }
-
+// We don't support dynamic arrays (expression at the size position)
+// So, the only real use of type_resolve is setup the block with the parameters of a function inside the function type.
+// x:integer = 5;
+// seps: array [x+5] char
 void type_resolve(struct type *t) {
-    if (!t) return;    
-    type_resolve(t->subtype);
+    if (!t) return;
+    if (t->kind == TYPE_FUNCTION) {
+        param_list_resolve(t->params, 0);
+    }
 }
-
 struct type *type_copy(struct type *t);
 void type_delete(struct type *t);
 
@@ -77,6 +81,7 @@ bool type_equals(struct type *a, struct type *b)
 
     // array subtypes
     if(a->kind == TYPE_ARRAY) {
+        // Adriano: Check sizes if defined, and deal with []
         return type_equals(a->subtype, b->subtype);
     }
     // check function input/output types
@@ -141,6 +146,8 @@ struct type* type_copy(struct type *t){
     copy->kind = t->kind;
     copy->subtype = type_copy(t->subtype);
     copy->params = param_list_copy(t->params);
+    copy->array_size =  t->array_size;
+    copy->size_defined = t->size_defined;
     return copy;
 }
 

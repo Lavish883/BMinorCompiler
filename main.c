@@ -79,5 +79,19 @@ int main(int argc, char* argv[]) {
         }
     }
 
+    if (strcmp(argv[1], "--typecheck") == 0) {
+        had_error = yyparse() != 0;
+
+        if (!had_error) {
+            decl_resolve(parser_result);
+            decl_typecheck(parser_result);
+        }
+
+        if (fclose(yyin) == EOF) {
+            perror(argv[2]);
+            had_error = 1;
+        } 
+    }
+
     return had_error ? 1 : 0;
 }

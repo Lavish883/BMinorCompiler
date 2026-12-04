@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "param_list.h"
+#include "expr.h"
 #include "symbol.h"
 
 struct param_list* param_list_create(char* name, struct type* type, struct param_list* next) {
@@ -34,6 +35,8 @@ void param_list_resolve(struct param_list* p_list, int which) {
     param_list_resolve(p_list->next, which + 1);
 }
 
+
+
 /*
     (*) Note: param_list_typecheck is a helper function that is called by 
     decl_typecheck to determine whether the parameter list in a function prototype 
@@ -63,20 +66,22 @@ void param_list_compare(struct param_list* decl_p_list, struct symbol* fn_symbol
 }
 
 // Compares param list definition and arg param list
-void param_list_fcall_compare(struct param_list* arg_p_list, struct symbol* fn_symbol) {
-    struct param_list* arg_list_head = arg_p_list;
+void param_list_fcall_compare(struct expr* arg_expr_list, struct symbol* fn_symbol) {
+    struct expr* arg_expr_head = arg_expr_list;
     struct param_list* def_p_list = fn_symbol->type->params;
-    while(arg_p_list && def_p_list) {
-        if(!type_equals(arg_p_list->type, def_p_list->type)) {
+    while(arg_expr_list && def_p_list) {
+        struct type* t = expr_typecheck(arg_expr_list);
+        
+        if(!type_equals(t, def_p_list->type)) {
             printf("Error: Function definition types do not match function argument types");
             printf("\n\tDefinition list:");
             param_list_print(fn_symbol->type->params, 0);
             printf("\n\tArg list:");
-            param_list_print(arg_list_head, 0);
+            expr(arg_expr_head, 0);
             printf("\n");
             exit(1);
         }
-        arg_p_list = arg_p_list->next;
+        arg_expr_list = arg_expr_list->next;
     }
 }
 

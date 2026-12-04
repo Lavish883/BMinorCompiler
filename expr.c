@@ -3,6 +3,7 @@
 #include <ctype.h>
 #include "expr.h"
 #include "symbol.h"
+#include "param_list.h"
 
 struct expr* expr_create(expr_t kind, struct expr* left, struct expr* right) {
     struct expr* e = malloc(sizeof(struct expr));
@@ -279,6 +280,7 @@ struct type* expr_typecheck(struct expr* e) {
         case EXPR_ADD:
         case EXPR_MUL:
         case EXPR_DIV:
+            // Adriano: Double check how are freeing lt, rt, and result.
             if (!(lt->kind == TYPE_INTEGER || lt->kind == TYPE_DOUBLE)) {
                 /* display an error */
                 printf("Error: Invalid type for arithmetic operation: ");
@@ -294,10 +296,12 @@ struct type* expr_typecheck(struct expr* e) {
                 exit(1);
             }
             if (lt->kind != rt->kind) {
-                printf("Attempting to do arithmetic on 2 unequal types");
+                printf("Attempting to do arithmetic on 2 incompatible types");
             }
             result = type_copy(lt);
+            break;
         case EXPR_ASSIGN:
+            // Adriano: I think we need to break here.
             if (type_equals(lt, rt))
                 result = type_copy(lt);
 
@@ -344,7 +348,7 @@ struct type* expr_typecheck(struct expr* e) {
                 exit(1);
             }
             if (lt->kind != rt->kind) {
-                printf("Attempting to do comparison on 2 unequal types");
+                printf("Attempting to do comparison on 2 incompatible types");
             }
             result = type_copy(lt);
 
@@ -418,6 +422,7 @@ struct type* expr_typecheck(struct expr* e) {
                 printf("\n");
                 exit(1);
             }
+            result = type_create(TYPE_INTEGER, 0, 0, 0, false);
             break;
         }
         case EXPR_POST_DEC:
@@ -428,6 +433,7 @@ struct type* expr_typecheck(struct expr* e) {
                 printf("\n");
                 exit(1);
             }
+            result = type_create(TYPE_INTEGER, 0, 0, 0, false);
             break;
         }
         case EXPR_ARRAY_ACCESS: {
@@ -461,22 +467,55 @@ struct type* expr_typecheck(struct expr* e) {
             break;
         case EXPR_ARRAY_INIT:
             struct expr* current = e->next;
+            struct type* prev_type = NULL;
+            long long size = 0;
+            // a: array[3] integer = {1, 2, 3, 4}
+            // ARRAY_INIT = {
+            //      next: ARRAY_ITEM -> left: 1
+            //            next: ARRAY_ITEM -> left: 2
+            // The real check against an array decl happens at decl_typecheck
+            // here we only check if each element is valid
             while (current) {
                 struct type* current_type = expr_typecheck(current);
-                
-
+                // If we have a previous type, we must be equal to it
+                if (prev_type && !type_equals(current_type, prev_type)) {
+                    printf("Error: Heterogenous array.");
+                    expr_print(e, 0);
+                    printf("\n");
+                    exit(1);
+                }
+                // Free the last type, and update pointers
+                type_delete(prev_type);
+                prev_type = current_type;
                 current = current->next;
+                size++;
             }
-
+            // We can't have empty arrays
+            if (size == 0){
+                printf("Error: empty array.");
+                expr_print(e, 0);
+                printf("\n");
+                exit(1);
+            }
+            result = type_create(TYPE_ARRAY, prev_type, 0, size, true);
             break;
         case EXPR_ARRAY_ITEM:
-
+            // No need to follow next, we do this in EXPR_ARRAY_INIT
+            result = type_copy(lt);
             break;
         case EXPR_CALL:
+            // Get the type of the function
+            // Extract the parameter list from the function type
+            // for the argument list, a list of expressions
+            // check pairwise with the parameter list
+            param_list_fcall_compare(e->right, e->left->symbol);
+            result = type_copy(e->left->symbol->type->subtype);
             break;
         case EXPR_ARG:
+            result = expr_typecheck(e->left);
             break;
         case EXPR_GROUP:
+            result = expr_typecheck(e->left);
             break;
     }
     type_delete(lt);

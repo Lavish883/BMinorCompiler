@@ -48,7 +48,8 @@ void decl_resolve(struct decl* d) {
     scope_bind(d->name, d->symbol);
     if (d->code) {
         scope_enter();
-        param_list_resolve(d->type->params, 0);
+        // Prepare the scope with the function parameters
+        type_resolve(d->type);
         stmt_resolve(d->code);
         scope_exit();
     }
@@ -58,9 +59,13 @@ void decl_resolve(struct decl* d) {
 void array_init_typecheck(struct expr* e, struct type* type_expected, const char* name) {
     if (!e || !type_expected || !name) return;
 
-    if (type_expected->kind != TYPE_ARRAY) {
-        printf("Error: %s is not an array type\n", name);
+    if (type_expected->kind != TYPE_ARRAY && type_expected->kind != TYPE_CARRAY) {
+        printf("Error: %s a array init expression expects an array type\n", name);
         exit(1);
+    }
+    // [] -> size_defined = false
+    if (!type_expected->size_defined) {
+
     }
 
     struct type* subtype = type_expected->subtype;
@@ -88,6 +93,8 @@ void array_init_typecheck(struct expr* e, struct type* type_expected, const char
         current = current->next;
     }
 
+    
+
     if (type_expected->size_defined && count != type_expected->array_size) {
         printf("Error: %s: array size mismatch, expected %lld elements, got %lld\n", name, type_expected->array_size, count);
         exit(1);
@@ -96,19 +103,22 @@ void array_init_typecheck(struct expr* e, struct type* type_expected, const char
     if (count > 0 && !type_expected->size_defined) {
         type_expected->array_size = count;
         type_expected->size_defined = true;
-    }
+    }   
 }
 
 void decl_typecheck(struct decl* d) {
     if (!d) return;
     if (d->value) {
         struct type* t;
+        if (d->type == TYPE_AUTO) {
+            
+        }
         if (d->value->kind == EXPR_ARRAY_INIT) {
             array_init_typecheck(d->value, d->symbol->type, d->name);
         } else {
             t = expr_typecheck(d->value);
             if (!type_equals(t, d->symbol->type)) {
-                printf("Error: %s initializer type doesn't match the    declared type\n", d->name);
+                printf("Error: %s initializer type doesn't match the declared type\n", d->name);
                 exit(1);
             }
             type_delete(t);
@@ -117,4 +127,4 @@ void decl_typecheck(struct decl* d) {
         stmt_typecheck(d->code, d->symbol);
     }
     decl_typecheck(d->next);
-}
+}   

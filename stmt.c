@@ -167,13 +167,12 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
             decl_typecheck(s->decl);
             break;
         case STMT_EXPR:
-            t = expr_typecheck(s->expr);
-            type_delete(t);
+            type_delete(expr_typecheck(s->expr));
             break;
         case STMT_IF_ELSE: {
             t = expr_typecheck(s->expr);
             if (t->kind != TYPE_BOOLEAN) {
-                printf("Error: if condition must be boolean Check expression: ");
+                printf("Error: if condition must be a boolean, check expression: ");
                 expr_print(s->expr, 0);
                 printf("\n");
                 exit(1);
@@ -187,11 +186,12 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
             type_delete(expr_typecheck(s->init_expr));
             t = expr_typecheck(s->expr);
             if (t->kind != TYPE_BOOLEAN) {
-                printf("Error: condition must be boolean. Check expression: ");
+                printf("Error: condition must be a boolean, check expression: ");
                 expr_print(s->expr, 0);
                 printf("\n");
                 exit(1);
             }
+            type_delete(t);
             type_delete(expr_typecheck(s->next_expr));
             stmt_typecheck(s->body, NULL);
             break;
@@ -214,6 +214,7 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
                 printf("\n");
                 exit(1);
             }
+            type_delete(t);
             type_delete(expr_typecheck(s->expr));
             break;
         }
