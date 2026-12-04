@@ -81,7 +81,10 @@ bool type_equals(struct type *a, struct type *b)
 
     // array subtypes
     if(a->kind == TYPE_ARRAY) {
-        // Adriano: Check sizes if defined, and deal with []
+        // size mismatch
+        if (a->size_defined && b->size_defined && a->array_size != b->array_size){
+            return false;
+        }
         return type_equals(a->subtype, b->subtype);
     }
     // check function input/output types
