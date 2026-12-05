@@ -42,6 +42,11 @@ void scope_bind(const char* name, struct symbol* sym) {
         printf("Error: No current scope to bind symbol.\n");
         exit(1);
     }
+    struct symbol* existing_symbol = (struct symbol*)scope_lookup_current(name);
+    if (existing_symbol) {
+        printf("Error: Symbol %s already exists in the current scope.\n", name);
+        exit(1);
+    }
     hash_table_insert(current_table, name, sym);
 }
 struct symbol* scope_lookup_current(const char* name) {
@@ -66,7 +71,7 @@ struct symbol* scope_lookup(const char* name) {
 
 struct symbol* symbol_create(symbol_t kind,
                              struct type* type,
-                             char* name) {
+                             char* name, bool fn_defined) {
     struct symbol* s = (struct symbol*)malloc(sizeof(struct symbol));
     if (s == NULL) {
         printf("malloc failed while creating symbol");
@@ -75,6 +80,7 @@ struct symbol* symbol_create(symbol_t kind,
     s->kind = kind;
     s->type = type;
     s->name = name;
+    s->fn_defined = fn_defined;
     return s;
 }
 

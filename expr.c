@@ -532,7 +532,7 @@ struct type* expr_typecheck(struct expr* e) {
             // for the argument list, a list of expressions
             // check pairwise with the parameter list
             param_list_fcall_compare(e->right, e->left->symbol);
-            result = type_copy(e->left->symbol->type->subtype);
+            result = type_copy(lt->subtype);
             break;
         case EXPR_ARG:
             result = expr_typecheck(e->left);

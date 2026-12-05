@@ -29,7 +29,11 @@ void param_list_print(struct param_list* a, int indent) {
 
 void param_list_resolve(struct param_list* p_list, int which) {
     if (!p_list) return;
-    p_list->symbol = symbol_create(SYMBOL_LOCAL, p_list->type, p_list->name);
+    if (scope_lookup_current(p_list->name)) {
+        printf("Error: duplicate parameter %s\n", p_list->name);
+        exit(1);
+    }
+    p_list->symbol = symbol_create(SYMBOL_LOCAL, p_list->type, p_list->name, false);
     p_list->symbol->which = which;    
     scope_bind(p_list->name, p_list->symbol);
     param_list_resolve(p_list->next, which + 1);
@@ -62,6 +66,7 @@ void param_list_compare(struct param_list* decl_p_list, struct symbol* fn_symbol
             exit(1);
         }
         decl_p_list = decl_p_list->next;
+        def_p_list = def_p_list->next;
     }
 }
 
@@ -81,7 +86,8 @@ void param_list_fcall_compare(struct expr* arg_expr_list, struct symbol* fn_symb
             printf("\n");
             exit(1);
         }
-        arg_expr_list = arg_expr_list->next;
+        arg_expr_list = arg_expr_list->right;
+        def_p_list = def_p_list->next;
     }
 }
 

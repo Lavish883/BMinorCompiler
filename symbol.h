@@ -15,6 +15,7 @@ struct symbol {
     struct type* type;
     char* name;
     int which;
+    bool fn_defined;
 };
 
 void scope_enter();
@@ -23,7 +24,7 @@ int scope_level();
 void scope_bind(const char* name, struct symbol* sym);
 struct symbol* scope_lookup_current(const char* name);
 struct symbol* scope_lookup(const char* name);
-struct symbol* symbol_create(symbol_t kind, struct type* type, char* name);
+struct symbol* symbol_create(symbol_t kind, struct type* type, char* name, bool fn_defined);
 struct symbol* symbol_copy(struct symbol* s);
 
 #endif
