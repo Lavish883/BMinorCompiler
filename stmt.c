@@ -208,7 +208,8 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
                 printf("\n");
                 exit(1);
             }
-            t = expr_typecheck(s->expr);
+            // a bare return has type void (Q2.1)
+            t = s->expr ? expr_typecheck(s->expr) : type_create(TYPE_VOID, 0, 0, 0, false);
             if(func_sym->type->subtype->kind == TYPE_AUTO) {
                 type_delete(func_sym->type->subtype);
                 func_sym->type->subtype = type_copy(t);
