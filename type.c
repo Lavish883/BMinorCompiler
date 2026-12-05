@@ -80,8 +80,8 @@ bool type_equals(struct type *a, struct type *b)
         return false;
     }
 
-    // array subtypes
-    if(a->kind == TYPE_ARRAY) {
+    // array and carray subtypes
+    if (a->kind == TYPE_ARRAY || a->kind == TYPE_CARRAY) {
         // size mismatch
         if (a->size_defined && b->size_defined && a->array_size != b->array_size){
             return false;
@@ -110,6 +110,24 @@ bool type_equals(struct type *a, struct type *b)
         }
     }
     return true;
+}
+
+// Array initializers have type array, so we might need to coerce them to carrays
+// Handles []
+void type_coerce_array(struct type* declared, struct type* init) {
+    while (declared && init &&
+           (declared->kind == TYPE_ARRAY || declared->kind == TYPE_CARRAY) &&
+           init->kind == TYPE_ARRAY) {
+        /* coerce */
+        init->kind = declared->kind;
+        /* [] uses the given size */
+        if (!declared->size_defined) {
+            declared->array_size = init->array_size;
+            declared->size_defined = true;
+        }
+        declared = declared->subtype;
+        init = init->subtype;
+    }
 }
 
 struct symbol* symbol_copy(struct symbol *s){
