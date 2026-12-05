@@ -124,10 +124,12 @@ void stmt_resolve(struct stmt* s) {
             break;
         case STMT_IF:
             scope_enter();
+            expr_resolve(s->expr);
             stmt_resolve(s->body);
             scope_exit();
             break;
         case STMT_IF_ELSE:
+            expr_resolve(s->expr);
             scope_enter();
             stmt_resolve(s->body);
             scope_exit();
@@ -162,6 +164,7 @@ void stmt_resolve(struct stmt* s) {
 }
 
 void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
+    if (!s) return;
     struct type* t;
     switch (s->kind) {
         case STMT_DECL:
@@ -179,14 +182,14 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
                 exit(1);
             }
             type_delete(t);
-            stmt_typecheck(s->body, NULL);
-            stmt_typecheck(s->else_body, NULL);
+            stmt_typecheck(s->body, func_sym);
+            stmt_typecheck(s->else_body, func_sym);
             break;
         }
         case STMT_FOR: {
             type_delete(expr_typecheck(s->init_expr));
             t = expr_typecheck(s->expr);
-            if (t->kind != TYPE_BOOLEAN) {
+            if (s->expr && t->kind != TYPE_BOOLEAN) {
                 printf("Error: condition must be a boolean, check expression: ");
                 expr_print(s->expr, 0);
                 printf("\n");
@@ -194,7 +197,7 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
             }
             type_delete(t);
             type_delete(expr_typecheck(s->next_expr));
-            stmt_typecheck(s->body, NULL);
+            stmt_typecheck(s->body, func_sym);
             break;
         }
         case STMT_PRINT: {
@@ -224,7 +227,7 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
             break;
         }
         case STMT_BLOCK: {
-            stmt_typecheck(s->body, NULL);
+            stmt_typecheck(s->body, func_sym);
             break;
         }
         case STMT_IF: {
@@ -236,8 +239,9 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
                 exit(1);
             }
             type_delete(t);
-            stmt_typecheck(s->body, NULL);
+            stmt_typecheck(s->body, func_sym);
             break;
         }
     }
+    stmt_typecheck(s->next, func_sym);
 }

@@ -130,18 +130,6 @@ void type_coerce_array(struct type* declared, struct type* init) {
     }
 }
 
-struct symbol* symbol_copy(struct symbol *s){
-    struct symbol *copy = malloc(sizeof(struct symbol));
-    if(s == NULL || copy == NULL){
-        abort();
-    }
-    copy->kind = s->kind;
-    copy->type = type_copy(s->type);
-    copy->name = strdup(s->name);
-    copy->which = s->which;
-    return copy;
-}
-
 struct param_list *param_list_copy(struct param_list *p){
     if(p == NULL){
         return NULL;

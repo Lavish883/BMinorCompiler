@@ -77,3 +77,19 @@ struct symbol* symbol_create(symbol_t kind,
     s->name = name;
     return s;
 }
+
+struct symbol* symbol_copy(struct symbol *s){
+    if(!s) return NULL;
+
+    struct symbol *copy = malloc(sizeof(struct symbol));
+    if(!copy) {
+        printf("malloc failed while copying symbol");
+        exit(1);
+    }
+
+    copy->kind = s->kind;
+    copy->type = type_copy(s->type);
+    copy->name = strdup(s->name);
+    copy->which = s->which;
+    return copy;
+}

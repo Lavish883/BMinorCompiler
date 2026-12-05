@@ -256,6 +256,10 @@ void expr_resolve(struct expr* e) {
     if (!e) return;
     if (e->kind == EXPR_NAME) {
         e->symbol = scope_lookup(e->name);
+        if(!e->symbol) {
+            printf("Name %s not in scope\n", e->name);
+            exit(1);
+        }
     }
     expr_resolve(e->left);
     expr_resolve(e->right);
@@ -303,8 +307,10 @@ struct type* expr_typecheck(struct expr* e) {
             break;
         case EXPR_ASSIGN:
             // Adriano: I think we need to break here.
-            if (type_equals(lt, rt))
+            if (type_equals(lt, rt)) {
                 result = type_copy(lt);
+                break;
+            }
 
             printf("Error: Mismatched types for assignment expression");
             printf("\n\tExpected: ");
@@ -351,8 +357,8 @@ struct type* expr_typecheck(struct expr* e) {
             if (lt->kind != rt->kind) {
                 printf("Attempting to do comparison on 2 incompatible types");
             }
-            result = type_copy(lt);
-
+            result = type_create(TYPE_BOOLEAN, 0, 0, 0, false);
+            break;
         case EXPR_EQUAL:
         case EXPR_NOT_EQUAL: {
             if (!type_equals(lt, rt)) {
