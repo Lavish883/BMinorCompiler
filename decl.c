@@ -48,8 +48,10 @@ void decl_resolve(struct decl* d) {
     scope_bind(d->name, d->symbol);
     if (d->code) {
         // Prepare the scope with the function parameters
+        scope_enter();
         type_resolve(d->type);
-        stmt_resolve(d->code);
+        stmt_resolve(d->code->body);
+        scope_exit();
     }
     decl_resolve(d->next);
 }

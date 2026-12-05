@@ -123,7 +123,7 @@ void stmt_resolve(struct stmt* s) {
             decl_resolve(s->decl);
             break;
         case STMT_IF:
-            scope_exit();
+            scope_enter();
             stmt_resolve(s->body);
             scope_exit();
             break;
@@ -158,6 +158,7 @@ void stmt_resolve(struct stmt* s) {
             scope_exit();
             break;
     }
+    stmt_resolve(s->next);
 }
 
 void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {

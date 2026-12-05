@@ -75,4 +75,5 @@ struct symbol* symbol_create(symbol_t kind,
     s->kind = kind;
     s->type = type;
     s->name = name;
+    return s;
 }
