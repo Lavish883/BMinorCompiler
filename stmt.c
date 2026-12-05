@@ -208,7 +208,10 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
                 exit(1);
             }
             t = expr_typecheck(s->expr);
-            if (!type_equals(t, func_sym->type)) {
+            if(func_sym->type->subtype->kind == TYPE_AUTO) {
+                type_delete(func_sym->type->subtype);
+                func_sym->type->subtype = type_copy(t);
+            } else if (!type_equals(t, func_sym->type->subtype)) {
                 printf("Error: Return expression type doesn't match function return type: ");
                 expr_print(s->expr, 0);
                 printf("\n");

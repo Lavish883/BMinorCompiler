@@ -37,11 +37,14 @@ for testfile in "$testdir"/bad*.bminor
 do
     [ -f "$testfile" ] || continue
 
-    if "$binary" "$@" "$testfile" > "$testfile.out" 2>&1; then
+    "$binary" "$@" "$testfile" > "$testfile.out" 2>&1
+    status=$?
+
+    if [ "$status" -eq 0 ]; then
         printf '\033[31m[!!] %s\t success (INCORRECT)\033[0m\n' "$testfile"
         failed=1
-    # a failure must report itself as "scan error: ...", "parse error: ...", etc
-    elif ! grep -Eq '^[a-z]+ error:' "$testfile.out"; then
+    # a failure must exit(1) or report itself as "scan error: ...", "parse error: ...", etc
+    elif [ "$status" -ne 1 ] && ! grep -Eq '^[a-z]+ error:' "$testfile.out"; then
         printf '\033[31m[!!] %s\t failure without an "... error:" message (INCORRECT)\033[0m\n' "$testfile"
         failed=1
     else

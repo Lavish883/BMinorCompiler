@@ -47,11 +47,9 @@ void decl_resolve(struct decl* d) {
     expr_resolve(d->value);
     scope_bind(d->name, d->symbol);
     if (d->code) {
-        scope_enter();
         // Prepare the scope with the function parameters
         type_resolve(d->type);
         stmt_resolve(d->code);
-        scope_exit();
     }
     decl_resolve(d->next);
 }
@@ -110,13 +108,15 @@ void decl_typecheck(struct decl* d) {
     if (!d) return;
     if (d->value) {
         struct type* t;
-        if (d->type == TYPE_AUTO) {
-            
-        }
         if (d->value->kind == EXPR_ARRAY_INIT) {
             array_init_typecheck(d->value, d->symbol->type, d->name);
         } else {
             t = expr_typecheck(d->value);
+            if (d->type->kind == TYPE_AUTO) {
+                type_delete(d->symbol->type);
+                d->symbol->type = type_copy(t);
+            }
+
             if (!type_equals(t, d->symbol->type)) {
                 printf("Error: %s initializer type doesn't match the declared type\n", d->name);
                 exit(1);

@@ -77,7 +77,7 @@ void param_list_fcall_compare(struct expr* arg_expr_list, struct symbol* fn_symb
             printf("\n\tDefinition list:");
             param_list_print(fn_symbol->type->params, 0);
             printf("\n\tArg list:");
-            expr(arg_expr_head, 0);
+            expr_print(arg_expr_head, 0);
             printf("\n");
             exit(1);
         }

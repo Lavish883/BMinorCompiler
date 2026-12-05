@@ -454,6 +454,12 @@ struct type* expr_typecheck(struct expr* e) {
             break;
         }
         case EXPR_NAME:
+            if (e->symbol == NULL) {
+                printf("Use of %s before declaration at ", e->name);
+                expr_print(e, 0);
+                printf("\n");
+                exit(1);
+            }
             result = type_copy(e->symbol->type);
             break;
         case EXPR_DOUBLE_LITERAL:
@@ -500,7 +506,7 @@ struct type* expr_typecheck(struct expr* e) {
             result = type_create(TYPE_ARRAY, prev_type, 0, size, true);
             break;
         case EXPR_ARRAY_ITEM:
-            // No need to follow next, we do this in EXPR_ARRAY_INIT
+            //  need to follow next, we do this in EXPR_ARRAY_INIT
             result = type_copy(lt);
             break;
         case EXPR_CALL:

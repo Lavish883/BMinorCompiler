@@ -3,6 +3,7 @@
 
 #include "param_list.h"
 #include <stdbool.h>
+#include <string.h>
 
 typedef enum {
 	TYPE_VOID,

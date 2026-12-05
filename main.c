@@ -21,12 +21,13 @@ int main(int argc, char* argv[]) {
                 "Usage:\n"
                 "\t%s --scan BMINOR_SOURCE_FILE\n"
                 "\t%s --parse BMINOR_SOURCE_FILE\n"
-                "\t%s --print BMINOR_SOURCE_FILE\n",
-                argv[0], argv[0], argv[0]);
+                "\t%s --print BMINOR_SOURCE_FILE\n"
+                "\t%s --typecheck BMINOR_SOURCE_FILE\n",
+                argv[0], argv[0], argv[0], argv[0]);
         return 1;
     }
 
-    if (strcmp(argv[1], "--scan") != 0 && strcmp(argv[1], "--parse") != 0 && strcmp(argv[1], "--print") != 0) {
+    if (strcmp(argv[1], "--scan") != 0 && strcmp(argv[1], "--parse") != 0 && strcmp(argv[1], "--print") != 0 && strcmp(argv[1], "--typecheck") != 0) {
         fprintf(stderr, "%s: unknown option '%s' (expected --scan or --parse or --print)\n", argv[0], argv[1]);
         return 1;
     }
@@ -83,7 +84,9 @@ int main(int argc, char* argv[]) {
         had_error = yyparse() != 0;
 
         if (!had_error) {
+            scope_enter();
             decl_resolve(parser_result);
+            scope_exit();
             decl_typecheck(parser_result);
         }
 
