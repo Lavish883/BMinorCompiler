@@ -1,0 +1,10 @@
+a: array [] integer = {1, 2, 3};
+m: array [2] array [] string = {{"a", "b"}, {"c", "d"}};
+c: carray [2] char = {'x', 'y'};
+
+main: function void () =
+{
+	n: integer = #a;
+	x: char = c[1];
+	s: string = m[1][0];
+}
