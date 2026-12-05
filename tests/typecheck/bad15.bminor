@@ -1,0 +1,6 @@
+/* No # with carray */
+
+f: function void (c: carray [] integer) =
+{
+	n: integer = #c;
+}

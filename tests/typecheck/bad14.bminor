@@ -1,0 +1,6 @@
+/* Need nested init */
+
+f: function void (x: array [] integer) =
+{
+	m: array [2] array [2] integer = {x, x};
+}
