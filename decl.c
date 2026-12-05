@@ -82,11 +82,21 @@ void decl_typecheck(struct decl* d) {
     } else if (d->code) {
         stmt_typecheck(d->code, d->symbol);
     } else {
-        /* no initializer: array size > 0 */
-        for (struct type* t = d->type; t && (t->kind == TYPE_ARRAY || t->kind == TYPE_CARRAY); t = t->subtype) {
-            if (!t->size_defined || t->array_size <= 0) {
-                printf("Error: %s: an array declaration needs a positive size\n", d->name);
-                exit(1);
+        for (struct type* t = d->type; t; t = t->subtype) {
+            if (t->kind == TYPE_ARRAY || t->kind == TYPE_CARRAY) {
+                /* no initializer: array size > 0 */
+                if (!t->size_defined || t->array_size <= 0) {
+                    printf("Error: %s: an array declaration needs a positive size\n", d->name);
+                    exit(1);
+                }
+            } else {
+                /* no initializer or body */
+                if (t->kind == TYPE_AUTO ||
+                    (t->kind == TYPE_FUNCTION && t->subtype && t->subtype->kind == TYPE_AUTO)) {
+                    printf("Error: %s: auto needs an initializer or a body to infer from\n", d->name);
+                    exit(1);
+                }
+                break;
             }
         }
     }
