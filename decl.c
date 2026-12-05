@@ -42,32 +42,29 @@ void decl_print(struct decl* d, int indent) {
 
 void decl_resolve(struct decl* d) {
     if (!d) return;
-    symbol_t kind = scope_level() > 1 ? SYMBOL_LOCAL : SYMBOL_GLOBAL;
-    if (d->code) {
-        struct symbol* existing = scope_lookup_current(d->name);  
-        if (existing && existing->fn_defined) {
-            printf("Error: Function %s already defined in this scope\n", d->name);
+    expr_resolve(d->value);
+    bool defines = d->code || d->value;
+    struct symbol* prev = scope_lookup_current(d->name);
+    if (prev) {
+        if (scope_level() > 1 || (prev->fn_defined && defines)) {
+            printf("Error: %s is already declared in this scope\n", d->name);
             exit(1);
         }
-
-        if (!existing) {
-            existing = symbol_create(kind, d->type, d->name, true);
-            scope_bind(d->name, existing);
-        }
-
-        existing->fn_defined = true;
-        d->symbol = existing;
-        
-        expr_resolve(d->value);
+        d->symbol = prev;
+    } else {
+        symbol_t kind = scope_level() > 1 ? SYMBOL_LOCAL : SYMBOL_GLOBAL;
+        d->symbol = symbol_create(kind, d->type, d->name, false);
+        scope_bind(d->name, d->symbol);
+    }
+    if (defines) {
+        d->symbol->fn_defined = true;
+    }
+    if (d->code) {
         // Prepare the scope with the function parameters
         scope_enter();
         type_resolve(d->type);
         stmt_resolve(d->code->body);
         scope_exit();
-    } else {
-        d->symbol = symbol_create(kind, d->type, d->name, d->code != NULL);
-        expr_resolve(d->value);
-        scope_bind(d->name, d->symbol);
     }
     decl_resolve(d->next);
 }

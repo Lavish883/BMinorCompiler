@@ -256,7 +256,7 @@ void expr_resolve(struct expr* e) {
     if (!e) return;
     if (e->kind == EXPR_NAME) {
         e->symbol = scope_lookup(e->name);
-        if(!e->symbol) {
+        if (!e->symbol) {
             printf("Name %s not in scope\n", e->name);
             exit(1);
         }
@@ -267,11 +267,11 @@ void expr_resolve(struct expr* e) {
     expr_resolve(e->next);
 }
 
-
 struct type* expr_typecheck(struct expr* e) {
     if (!e) return NULL;
     struct type* lt = expr_typecheck(e->left);
-    struct type* rt = expr_typecheck(e->right);
+    // skip rechecks
+    struct type* rt = (e->kind == EXPR_CALL) ? NULL : expr_typecheck(e->right);
     struct type* result;
     switch (e->kind) {
         case EXPR_INTEGER_LITERAL:
@@ -301,11 +301,19 @@ struct type* expr_typecheck(struct expr* e) {
                 exit(1);
             }
             if (lt->kind != rt->kind) {
-                printf("Attempting to do arithmetic on 2 incompatible types");
+                printf("Error: Attempting to do arithmetic on 2 incompatible types");
+                exit(1);
             }
             result = type_copy(lt);
             break;
         case EXPR_ASSIGN:
+            if (!(e->left->kind == EXPR_ARRAY_ACCESS || e->left->kind == EXPR_NAME)) {
+                printf("Error: Invalid left hand side of assignment expression: ");
+                expr_print(e->left, 0);
+                printf("\n");
+                exit(1);
+            }
+
             // Adriano: I think we need to break here.
             if (type_equals(lt, rt)) {
                 result = type_copy(lt);
@@ -356,6 +364,7 @@ struct type* expr_typecheck(struct expr* e) {
             }
             if (lt->kind != rt->kind) {
                 printf("Attempting to do comparison on 2 incompatible types");
+                exit(1);
             }
             result = type_create(TYPE_BOOLEAN, 0, 0, 0, false);
             break;
@@ -531,14 +540,20 @@ struct type* expr_typecheck(struct expr* e) {
             // Extract the parameter list from the function type
             // for the argument list, a list of expressions
             // check pairwise with the parameter list
+            if (lt->kind != TYPE_FUNCTION) {
+                printf("Error: Attempting to call a non-function type: ");
+                expr_print(e, 0);
+                printf("\n");
+                exit(1);
+            }
             param_list_fcall_compare(e->right, e->left->symbol);
             result = type_copy(lt->subtype);
             break;
         case EXPR_ARG:
-            result = expr_typecheck(e->left);
+            result = type_copy(lt);
             break;
         case EXPR_GROUP:
-            result = expr_typecheck(e->left);
+            result = type_copy(lt);
             break;
     }
     type_delete(lt);

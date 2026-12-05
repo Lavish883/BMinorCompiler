@@ -33,7 +33,7 @@ void param_list_resolve(struct param_list* p_list, int which) {
         printf("Error: duplicate parameter %s\n", p_list->name);
         exit(1);
     }
-    p_list->symbol = symbol_create(SYMBOL_LOCAL, p_list->type, p_list->name, false);
+    p_list->symbol = symbol_create(SYMBOL_PARAM, p_list->type, p_list->name, false);
     p_list->symbol->which = which;    
     scope_bind(p_list->name, p_list->symbol);
     param_list_resolve(p_list->next, which + 1);
@@ -68,6 +68,15 @@ void param_list_compare(struct param_list* decl_p_list, struct symbol* fn_symbol
         decl_p_list = decl_p_list->next;
         def_p_list = def_p_list->next;
     }
+    if (!(decl_p_list == NULL && def_p_list == NULL)) {
+        printf("Error: Function definition and function call have different number of parameters");
+        printf("\n\tDefinition list:");
+        param_list_print(fn_symbol->type->params, 0);
+        printf("\n\tDeclaration list:");
+        param_list_print(decl_list_head, 0);
+        printf("\n");
+        exit(1);
+    }
 }
 
 // Compares param list definition and arg param list
@@ -88,6 +97,15 @@ void param_list_fcall_compare(struct expr* arg_expr_list, struct symbol* fn_symb
         }
         arg_expr_list = arg_expr_list->right;
         def_p_list = def_p_list->next;
+    }
+    if (!(arg_expr_list == NULL && def_p_list == NULL)) {
+        printf("Error: Function definition and function call have different number of parameters");
+        printf("\n\tDefinition list:");
+        param_list_print(fn_symbol->type->params, 0);
+        printf("\n\tArg list:");
+        expr_print(arg_expr_head, 0);
+        printf("\n");
+        exit(1);
     }
 }
 
