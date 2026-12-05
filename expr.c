@@ -254,12 +254,13 @@ void expr_print(struct expr* e, int indent) {
 
 void expr_resolve(struct expr* e) {
     if (!e) return;
-    if (e->kind == EXPR_NAME || e->kind == EXPR_ARRAY_INIT) {
+    if (e->kind == EXPR_NAME) {
         e->symbol = scope_lookup(e->name);
-    } else {
-        expr_resolve(e->left);
-        expr_resolve(e->right);
     }
+    expr_resolve(e->left);
+    expr_resolve(e->right);
+    // follow the other elements in things like init array exprs
+    expr_resolve(e->next);
 }
 
 
@@ -365,6 +366,7 @@ struct type* expr_typecheck(struct expr* e) {
             }
             if (lt->kind == TYPE_VOID ||
                 lt->kind == TYPE_ARRAY ||
+                lt->kind == TYPE_CARRAY ||
                 lt->kind == TYPE_FUNCTION) {
                 printf("Error: Invalid type for equality expression: ");
                 type_print(lt, 0);
@@ -437,7 +439,7 @@ struct type* expr_typecheck(struct expr* e) {
             break;
         }
         case EXPR_ARRAY_ACCESS: {
-            if (lt->kind == TYPE_ARRAY) {
+            if (lt->kind == TYPE_ARRAY || lt->kind == TYPE_CARRAY) {
                 if (rt->kind != TYPE_INTEGER) {
                     printf("Error: Array index must be an integer: ");
                     expr_print(e, 0);
@@ -471,7 +473,7 @@ struct type* expr_typecheck(struct expr* e) {
         case EXPR_CHAR_LITERAL:
             result = type_create(TYPE_CHARACTER, 0, 0, 0, false);
             break;
-        case EXPR_ARRAY_INIT:
+        case EXPR_ARRAY_INIT: {
             struct expr* current = e->next;
             struct type* prev_type = NULL;
             long long size = 0;
@@ -483,9 +485,17 @@ struct type* expr_typecheck(struct expr* e) {
             // here we only check if each element is valid
             while (current) {
                 struct type* current_type = expr_typecheck(current);
+                // Nested arrays must be written as nested lists, not array values
+                if (current->left->kind != EXPR_ARRAY_INIT &&
+                    (current_type->kind == TYPE_ARRAY || current_type->kind == TYPE_CARRAY)) {
+                    printf("Error: an array element of a brace list must be a brace list: ");
+                    expr_print(current->left, 0);
+                    printf("\n");
+                    exit(1);
+                }
                 // If we have a previous type, we must be equal to it
                 if (prev_type && !type_equals(current_type, prev_type)) {
-                    printf("Error: Heterogenous array.");
+                    printf("Error: Heterogeneous array: ");
                     expr_print(e, 0);
                     printf("\n");
                     exit(1);
@@ -497,14 +507,15 @@ struct type* expr_typecheck(struct expr* e) {
                 size++;
             }
             // We can't have empty arrays
-            if (size == 0){
-                printf("Error: empty array.");
+            if (size == 0) {
+                printf("Error: empty array: ");
                 expr_print(e, 0);
                 printf("\n");
                 exit(1);
             }
             result = type_create(TYPE_ARRAY, prev_type, 0, size, true);
             break;
+        }
         case EXPR_ARRAY_ITEM:
             //  need to follow next, we do this in EXPR_ARRAY_INIT
             result = type_copy(lt);
