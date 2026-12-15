@@ -560,7 +560,7 @@ struct type* expr_typecheck(struct expr* e) {
                 printf("\n");
                 exit(1);
             }
-            param_list_fcall_compare(e->right, e->left->symbol);
+            param_list_fcall_compare(e->right, lt->params);
             result = type_copy(lt->subtype);
             break;
         case EXPR_ARG:

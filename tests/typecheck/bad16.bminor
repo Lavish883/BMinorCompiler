@@ -1,0 +1,11 @@
+/* Arguments are checked when the callee is in parentheses */
+
+f: function integer (a: integer) =
+{
+	return a;
+}
+
+main: function integer () =
+{
+	return (f)(true);
+}

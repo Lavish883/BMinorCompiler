@@ -1,0 +1,11 @@
+/* Parentheses around the callee, the argument and the call */
+
+f: function integer (a: integer) =
+{
+	return a;
+}
+
+main: function integer () =
+{
+	return (((f))((1)));
+}

@@ -80,16 +80,16 @@ void param_list_compare(struct param_list* decl_p_list, struct symbol* fn_symbol
 }
 
 // Compares param list definition and arg param list
-void param_list_fcall_compare(struct expr* arg_expr_list, struct symbol* fn_symbol) {
+void param_list_fcall_compare(struct expr* arg_expr_list, struct param_list* params) {
     struct expr* arg_expr_head = arg_expr_list;
-    struct param_list* def_p_list = fn_symbol->type->params;
+    struct param_list* def_p_list = params;
     while(arg_expr_list && def_p_list) {
         struct type* t = expr_typecheck(arg_expr_list);
         
         if(!type_equals(t, def_p_list->type)) {
             printf("Error: Function definition types do not match function argument types");
             printf("\n\tDefinition list:");
-            param_list_print(fn_symbol->type->params, 0);
+            param_list_print(params, 0);
             printf("\n\tArg list:");
             expr_print(arg_expr_head, 0);
             printf("\n");
@@ -101,7 +101,7 @@ void param_list_fcall_compare(struct expr* arg_expr_list, struct symbol* fn_symb
     if (!(arg_expr_list == NULL && def_p_list == NULL)) {
         printf("Error: Function definition and function call have different number of parameters");
         printf("\n\tDefinition list:");
-        param_list_print(fn_symbol->type->params, 0);
+        param_list_print(params, 0);
         printf("\n\tArg list:");
         expr_print(arg_expr_head, 0);
         printf("\n");
