@@ -14,6 +14,7 @@ struct expr* expr_create(expr_t kind, struct expr* left, struct expr* right) {
     e->kind = kind;
     e->left = left;
     e->right = right;
+    e->type = NULL;
     e->name = NULL;
     e->literal_value = 0;
     e->double_literal = 0.0;
@@ -70,6 +71,19 @@ struct expr* expr_create_string_literal(const char* str) {
     struct expr* e = expr_create(EXPR_STRING_LITERAL, NULL, NULL);
     e->string_literal = str;
     return e;
+}
+
+// The symbol is shared with other nodes, so it is not freed here
+void expr_delete(struct expr* e) {
+    if (!e) return;
+    expr_delete(e->left);
+    expr_delete(e->right);
+    expr_delete(e->next);
+    type_delete(e->type);
+    free((void*)e->name);
+    free((void*)e->lexeme);
+    free((void*)e->string_literal);
+    free(e);
 }
 
 // Used for simplifying code where an expr is just expr_left SOME_STRING expr_right
@@ -558,5 +572,8 @@ struct type* expr_typecheck(struct expr* e) {
     }
     type_delete(lt);
     type_delete(rt);
+    // the caller frees result, so keep a copy for code generation
+    type_delete(e->type);
+    e->type = type_copy(result);
     return result;
 }

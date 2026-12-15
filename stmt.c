@@ -24,6 +24,18 @@ struct stmt* stmt_create(stmt_t kind, struct decl* decl, struct expr* init_expr,
     return s;
 }
 
+void stmt_delete(struct stmt* s) {
+    if (!s) return;
+    decl_delete(s->decl);
+    expr_delete(s->init_expr);
+    expr_delete(s->expr);
+    expr_delete(s->next_expr);
+    stmt_delete(s->body);
+    stmt_delete(s->else_body);
+    stmt_delete(s->next);
+    free(s);
+}
+
 void print_if_and_for_body(struct stmt* body, int level) {
     if (body && body->kind == STMT_BLOCK) {
         // Gets rid of the curly braces since we already printed them before

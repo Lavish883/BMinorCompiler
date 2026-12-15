@@ -21,6 +21,15 @@ struct decl* decl_create(char* name, struct type* type, struct expr* value, stru
     return d;
 }
 
+// The name and type are shared with the symbol, so they are not freed here
+void decl_delete(struct decl* d) {
+    if (!d) return;
+    expr_delete(d->value);
+    stmt_delete(d->code);
+    decl_delete(d->next);
+    free(d);
+}
+
 void decl_print(struct decl* d, int indent) {
     if (!d) return;
     printf("%s: ", d->name);

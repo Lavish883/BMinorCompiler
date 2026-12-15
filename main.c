@@ -96,5 +96,6 @@ int main(int argc, char* argv[]) {
         } 
     }
 
+    decl_delete(parser_result);
     return had_error ? 1 : 0;
 }
