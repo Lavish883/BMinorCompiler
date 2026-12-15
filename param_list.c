@@ -69,7 +69,7 @@ void param_list_compare(struct param_list* decl_p_list, struct symbol* fn_symbol
         def_p_list = def_p_list->next;
     }
     if (!(decl_p_list == NULL && def_p_list == NULL)) {
-        printf("Error: Function definition and function call have different number of parameters");
+        printf("Error: Function definition and function declaration have different number of parameters");
         printf("\n\tDefinition list:");
         param_list_print(fn_symbol->type->params, 0);
         printf("\n\tDeclaration list:");

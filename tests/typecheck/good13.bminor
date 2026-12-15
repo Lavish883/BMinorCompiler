@@ -1,0 +1,17 @@
+/* A global can be declared again with the same type */
+
+x: integer;
+x: auto = 5;
+x: integer;
+
+f: function integer (a: integer);
+
+main: function integer () =
+{
+	return f(x);
+}
+
+f: function auto (b: integer) =
+{
+	return b + x;
+}

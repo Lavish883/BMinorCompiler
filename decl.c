@@ -78,20 +78,46 @@ void decl_resolve(struct decl* d) {
     decl_resolve(d->next);
 }
 
+// Global redeclarations must keep the same type, just like C.
+static void decl_compare(struct decl* d) {
+    struct type* first = d->symbol->type;
+    if (d->type == first) {
+        // d is the first declaration
+        return; 
+    }    
+    if (d->type->kind == TYPE_FUNCTION && first->kind == TYPE_FUNCTION) {
+        if (d->type->subtype->kind == TYPE_AUTO) {
+            // auto: take the return type
+            type_delete(d->type->subtype);
+            d->type->subtype = type_copy(first->subtype);
+        }
+        if (type_equals(d->type->subtype, first->subtype)) {
+            param_list_compare(d->type->params, d->symbol);
+            return;
+        }
+    }
+    if (!type_equals(d->type, first)) {
+        printf("Error: %s: type differs from its earlier declaration\n", d->name);
+        exit(1);
+    }
+}
+
 void decl_typecheck(struct decl* d) {
     if (!d) return;
     if (d->value) {
         struct type* t = expr_typecheck(d->value);
         if (d->type->kind == TYPE_AUTO) {
             // auto: the declared type becomes the initializer's type
+            bool is_first = d->symbol->type == d->type;
             type_delete(d->type);
             d->type = type_copy(t);
-            d->symbol->type = d->type;
+            if (is_first) d->symbol->type = d->type;
         }
         if (d->value->kind == EXPR_ARRAY_INIT) {
             // handles [] and carrays
             type_coerce_array(d->type, t);
         }
+        decl_compare(d);
         if (!type_equals(t, d->type)) {
             printf("Error: %s: initializer has type ", d->name);
             type_print(t, 0);
@@ -102,6 +128,7 @@ void decl_typecheck(struct decl* d) {
         }
         type_delete(t);
     } else if (d->code) {
+        decl_compare(d);
         stmt_typecheck(d->code, d->symbol);
     } else {
         for (struct type* t = d->type; t; t = t->subtype) {
@@ -121,6 +148,7 @@ void decl_typecheck(struct decl* d) {
                 break;
             }
         }
+        decl_compare(d);
     }
     decl_typecheck(d->next);
 }

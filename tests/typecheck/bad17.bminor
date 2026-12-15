@@ -1,0 +1,10 @@
+/* A global can't be declared again with another type */
+
+x: integer;
+
+f: function integer () =
+{
+	return x + 1;
+}
+
+x: auto = "hi";
