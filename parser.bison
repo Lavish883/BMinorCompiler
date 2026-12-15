@@ -280,6 +280,7 @@ args_opt
 
 args
     : expr
+      { $$ = expr_create(EXPR_ARG, $1, 0); }
     | expr TOKEN_COMMA args
       { $$ = expr_create(EXPR_ARG, $1, $3); }
     ;
