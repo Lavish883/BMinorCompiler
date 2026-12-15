@@ -95,6 +95,7 @@ void param_list_fcall_compare(struct expr* arg_expr_list, struct param_list* par
             printf("\n");
             exit(1);
         }
+        type_delete(t);
         arg_expr_list = arg_expr_list->right;
         def_p_list = def_p_list->next;
     }
