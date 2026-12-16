@@ -3,6 +3,8 @@
 
 #include "stmt.h"
 #include "helpers.h"
+#include "scratch.h"
+#include "label.h"
 
 struct stmt* stmt_create(stmt_t kind, struct decl* decl, struct expr* init_expr,
                          struct expr* expr, struct expr* next_expr,
@@ -276,5 +278,47 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
 
 // Generates a statement and the ones after it
 void stmt_codegen(struct stmt* s) {
-    // TODO
+    if (!s) {
+        return;
+    }
+    switch (s->kind) {
+        case STMT_DECL:
+            decl_codegen(s->decl);
+            break;
+        case STMT_EXPR:
+            expr_codegen(s->expr);
+            scratch_free(s->expr->reg);
+            break;
+        case STMT_IF:
+        case STMT_IF_ELSE: {
+            int else_label = label_create();
+            int done_label = label_create();
+            expr_codegen(s->expr);
+            fprintf(fp, "cmpq $0, %s\n", scratch_name(s->expr->reg));
+            scratch_free(s->expr->reg);
+            fprintf(fp, "je %s\n", label_name(else_label));
+            stmt_codegen(s->body);
+            fprintf(fp, "jmp %s\n", label_name(done_label));
+            fprintf(fp, "%s:\n", label_name(else_label));
+            stmt_codegen(s->else_body);
+            fprintf(fp, "%s:\n", label_name(done_label));
+            break;
+        }
+        case STMT_RETURN:
+            expr_codegen(s->expr);
+            fprintf(fp, "movq %s, %%rax\n", scratch_name(s->expr->reg));
+            // TODO: jump to the epilogue, which needs the name of the function
+            scratch_free(s->expr->reg);
+            break;
+        case STMT_FOR:
+            // TODO
+            break;
+        case STMT_PRINT:
+            // TODO
+            break;
+        case STMT_BLOCK:
+            // TODO
+            break;
+    }
+    stmt_codegen(s->next);
 }

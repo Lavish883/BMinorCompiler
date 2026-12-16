@@ -4,6 +4,8 @@
 #include "expr.h"
 #include "symbol.h"
 #include "param_list.h"
+#include "helpers.h"
+#include "scratch.h"
 
 struct expr* expr_create(expr_t kind, struct expr* left, struct expr* right) {
     struct expr* e = malloc(sizeof(struct expr));
@@ -598,5 +600,79 @@ struct type* expr_typecheck(struct expr* e) {
 
 // Generates an expression and leaves its value in a scratch register
 void expr_codegen(struct expr* e) {
-    // TODO
+    if (!e) {
+        return;
+    }
+    switch (e->kind) {
+        // Leaf node: allocate register and load value.
+        case EXPR_NAME:
+            e->reg = scratch_alloc();
+            fprintf(fp, "movq %s, %s\n", symbol_codegen(e->symbol), scratch_name(e->reg));
+            break;
+        // Interior node: generate children, then add them.
+        case EXPR_ADD:
+            expr_codegen(e->left);
+            expr_codegen(e->right);
+            fprintf(fp, "addq %s, %s\n", scratch_name(e->left->reg), scratch_name(e->right->reg));
+            e->reg = e->right->reg;
+            scratch_free(e->left->reg);
+            break;
+        case EXPR_ASSIGN:
+            expr_codegen(e->right);
+            fprintf(fp, "movq %s, %s\n", scratch_name(e->right->reg), symbol_codegen(e->left->symbol));
+            e->reg = e->right->reg;
+            break;
+        case EXPR_SUB:
+        case EXPR_MUL:
+        case EXPR_DIV:
+        case EXPR_MODULO:
+        case EXPR_POWER:
+            // TODO
+            break;
+        case EXPR_POSITIVE:
+        case EXPR_NEGATIVE:
+            // TODO
+            break;
+        case EXPR_POST_INC:
+        case EXPR_POST_DEC:
+            // TODO
+            break;
+        case EXPR_LESS:
+        case EXPR_LESS_EQUAL:
+        case EXPR_GREATER:
+        case EXPR_GREATER_EQUAL:
+        case EXPR_EQUAL:
+        case EXPR_NOT_EQUAL:
+            // TODO
+            break;
+        case EXPR_AND:
+        case EXPR_OR:
+        case EXPR_NOT:
+            // TODO
+            break;
+        case EXPR_CALL:
+        case EXPR_ARG:
+            // TODO
+            break;
+        case EXPR_ARRAY_ACCESS:
+        case EXPR_HASH:
+        case EXPR_ARRAY_INIT:
+        case EXPR_ARRAY_ITEM:
+            // TODO
+            break;
+        case EXPR_GROUP:
+            // TODO
+            break;
+        case EXPR_INTEGER_LITERAL:
+        case EXPR_BOOLEAN_LITERAL:
+        case EXPR_CHAR_LITERAL:
+            // TODO
+            break;
+        case EXPR_STRING_LITERAL:
+            // TODO
+            break;
+        case EXPR_DOUBLE_LITERAL:
+            // TODO
+            break;
+    }
 }

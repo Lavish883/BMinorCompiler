@@ -181,8 +181,6 @@ char arg_registers[] = {
     "%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9"
 };
 
-extern FILE* fp; // Output file pointer for code generation
-
 // Generates a global variable, a local variable or a function
 void decl_codegen(struct decl* d) {
     if (!d) return;
@@ -240,7 +238,24 @@ void decl_codegen(struct decl* d) {
                     "popq %%rbp\n"
                     "ret\n");
             break;
-            // More cases, to be done later...
+        case TYPE_BOOLEAN:
+        case TYPE_CHARACTER:
+            // TODO
+            break;
+        case TYPE_STRING:
+            // TODO
+            break;
+        case TYPE_DOUBLE:
+            // TODO
+            break;
+        case TYPE_ARRAY:
+        case TYPE_CARRAY:
+            // TODO
+            break;
+        case TYPE_VOID:
+        case TYPE_AUTO:
+            // a variable never has these types after typechecking
+            break;
     }
     decl_codegen(d->next);
 }

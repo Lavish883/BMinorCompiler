@@ -2,6 +2,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "decl.h"
+#include "helpers.h"
 #include "stack.h"
 #include "symbol.h"
 
