@@ -1,0 +1,11 @@
+/* auto can't make a function return a function */
+
+twice: function integer (n: integer) =
+{
+	return n * 2;
+}
+
+pick: function auto () =
+{
+	return twice;
+}

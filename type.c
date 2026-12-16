@@ -64,6 +64,12 @@ void type_resolve(struct type *t) {
 struct type *type_copy(struct type *t);
 void type_delete(struct type *t);
 
+bool type_is_atomic(struct type *t)
+{
+    return t->kind == TYPE_INTEGER || t->kind == TYPE_DOUBLE || t->kind == TYPE_BOOLEAN ||
+           t->kind == TYPE_CHARACTER || t->kind == TYPE_STRING;
+}
+
 bool type_equals(struct type *a, struct type *b)
 {
     if (a == NULL && b == NULL) {

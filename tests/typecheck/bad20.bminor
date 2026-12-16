@@ -1,0 +1,7 @@
+/* auto can't make a function return an array */
+
+f: function auto () =
+{
+	a: array [2] integer = {1, 2};
+	return a;
+}
