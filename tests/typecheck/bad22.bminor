@@ -1,0 +1,6 @@
+/* Only an array initializer can initialize an array */
+
+f: function void (b: array [] integer) =
+{
+	a: auto = b;
+}

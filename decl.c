@@ -106,6 +106,11 @@ void decl_typecheck(struct decl* d) {
     if (!d) return;
     if (d->value) {
         struct type* t = expr_typecheck(d->value);
+        // Arrays can only be initialized by array initializers.
+        if ((t->kind == TYPE_ARRAY || t->kind == TYPE_CARRAY) && d->value->kind != EXPR_ARRAY_INIT) {
+            printf("Error: %s: an array can only be initialized with a list\n", d->name);
+            exit(1);
+        }
         if (d->type->kind == TYPE_AUTO) {
             // ban auto, void, and function variables
             if (t->kind == TYPE_VOID || t->kind == TYPE_FUNCTION || t->kind == TYPE_AUTO) {
