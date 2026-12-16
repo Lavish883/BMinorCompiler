@@ -1,0 +1,8 @@
+/* Arrays can't be printed whole, only their elements */
+
+a: array [2] integer = {1, 2};
+
+main: function void () =
+{
+	print a[0], a;
+}

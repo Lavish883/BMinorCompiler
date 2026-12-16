@@ -216,6 +216,17 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
         }
         case STMT_PRINT: {
             type_delete(expr_typecheck(s->expr));
+            // only atomic values can be printed
+            for (struct expr* arg = s->expr; arg; arg = arg->right) {
+                if (!type_is_atomic(arg->left->type)) {
+                    printf("Error: cannot print ");
+                    expr_print(arg->left, 0);
+                    printf(" of type ");
+                    type_print(arg->left->type, 0);
+                    printf("\n");
+                    exit(1);
+                }
+            }
             break;
         }
         case STMT_RETURN: {

@@ -1,0 +1,11 @@
+/* A void call has no value to print */
+
+f: function void () =
+{
+	return;
+}
+
+main: function void () =
+{
+	print "f: ", f();
+}
