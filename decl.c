@@ -212,8 +212,8 @@ void decl_codegen(struct decl* d) {
                 break;
             }
             fprintf(fp, ".text\n");
-            fprintf(fp, ".global %s\n", d->name);
-            fprintf(fp, "%s: \n", d->name);
+            fprintf(fp, ".global " FUNCTION_PREFIX "%s\n", d->name);
+            fprintf(fp, FUNCTION_PREFIX "%s: \n", d->name);
             int num_of_params = get_num_params(d);
             int num_of_locals = get_num_local_variables(d->code);
             fprintf(fp,
