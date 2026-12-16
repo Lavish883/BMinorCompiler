@@ -18,19 +18,20 @@ struct decl* parser_result = NULL;
 FILE* fp = NULL;
 
 int main(int argc, char* argv[]) {
-    if (argc < 3) {
+    if (argc < 3 || (strcmp(argv[1], "--codegen") == 0 && argc < 4)) {
         fprintf(stderr,
                 "Usage:\n"
                 "\t%s --scan BMINOR_SOURCE_FILE\n"
                 "\t%s --parse BMINOR_SOURCE_FILE\n"
                 "\t%s --print BMINOR_SOURCE_FILE\n"
-                "\t%s --typecheck BMINOR_SOURCE_FILE\n",
-                argv[0], argv[0], argv[0], argv[0]);
+                "\t%s --typecheck BMINOR_SOURCE_FILE\n"
+                "\t%s --codegen BMINOR_SOURCE_FILE ASSEMBLY_FILE\n",
+                argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 1;
     }
 
-    if (strcmp(argv[1], "--scan") != 0 && strcmp(argv[1], "--parse") != 0 && strcmp(argv[1], "--print") != 0 && strcmp(argv[1], "--typecheck") != 0) {
-        fprintf(stderr, "%s: unknown option '%s' (expected --scan or --parse or --print)\n", argv[0], argv[1]);
+    if (strcmp(argv[1], "--scan") != 0 && strcmp(argv[1], "--parse") != 0 && strcmp(argv[1], "--print") != 0 && strcmp(argv[1], "--typecheck") != 0 && strcmp(argv[1], "--codegen") != 0) {
+        fprintf(stderr, "%s: unknown option '%s' (expected --scan, --parse, --print, --typecheck or --codegen)\n", argv[0], argv[1]);
         return 1;
     }
 #define file_name argv[2]
@@ -82,7 +83,7 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    if (strcmp(argv[1], "--typecheck") == 0) {
+    if (strcmp(argv[1], "--typecheck") == 0 || strcmp(argv[1], "--codegen") == 0) {
         had_error = yyparse() != 0;
 
         if (!had_error) {
@@ -96,6 +97,21 @@ int main(int argc, char* argv[]) {
             perror(argv[2]);
             had_error = 1;
         } 
+    }
+
+    if (strcmp(argv[1], "--codegen") == 0 && !had_error) {
+        fp = fopen(argv[3], "w");
+        if (fp == NULL) {
+            perror(argv[3]);
+            return 1;
+        }
+
+        decl_codegen(parser_result);
+
+        if (fclose(fp) == EOF) {
+            perror(argv[3]);
+            had_error = 1;
+        }
     }
 
     decl_delete(parser_result);
