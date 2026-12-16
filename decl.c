@@ -198,10 +198,12 @@ void decl_codegen(struct decl* d) {
             // If it's a global integer...
             if (d->symbol->kind == SYMBOL_GLOBAL) {
                 fprintf(fp, ".data\n%s:\t.quad ", d->name);
-                if (d->value)
-                    expr_print(d->value, 0);
-                else
+                // TODO: values that are not a literal, like -5
+                if (d->value) {
+                    fprintf(fp, "%lld", d->value->literal_value);
+                } else {
                     fprintf(fp, "0");
+                }
                 fprintf(fp, "\n");
             }
             break;
