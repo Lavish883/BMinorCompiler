@@ -25,7 +25,9 @@ struct stmt* stmt_create(stmt_t kind, struct decl* decl, struct expr* init_expr,
 }
 
 void stmt_delete(struct stmt* s) {
-    if (!s) return;
+    if (!s) {
+        return;
+    }
     decl_delete(s->decl);
     expr_delete(s->init_expr);
     expr_delete(s->expr);

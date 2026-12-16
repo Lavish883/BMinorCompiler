@@ -1,0 +1,16 @@
+/* No function name can't be assigned, even with the same type */
+
+f: function integer () =
+{
+	return 1;
+}
+
+g: function integer () =
+{
+	return 2;
+}
+
+main: function void () =
+{
+	f = g;
+}

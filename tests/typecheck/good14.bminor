@@ -1,0 +1,18 @@
+/* Variables, parameters and array elements can be changed */
+
+a: array [2] integer;
+
+g: function integer () =
+{
+	return 2;
+}
+
+h: function integer (p: function integer (), n: integer) =
+{
+	p = g;
+	n--;
+	(n) = n + 1;
+	a[n++] = n;
+	(a[0])++;
+	return p();
+}

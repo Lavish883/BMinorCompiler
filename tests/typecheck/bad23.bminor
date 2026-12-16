@@ -1,0 +1,6 @@
+/* Only variables and array elements can be incremented */
+
+main: function void () =
+{
+	5++;
+}

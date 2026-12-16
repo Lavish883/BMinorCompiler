@@ -23,7 +23,9 @@ struct decl* decl_create(char* name, struct type* type, struct expr* value, stru
 
 // The name and type are shared with the symbol, so they are not freed here
 void decl_delete(struct decl* d) {
-    if (!d) return;
+    if (!d) {
+        return;
+    }
     expr_delete(d->value);
     stmt_delete(d->code);
     decl_delete(d->next);
@@ -123,7 +125,9 @@ void decl_typecheck(struct decl* d) {
             bool is_first = d->symbol->type == d->type;
             type_delete(d->type);
             d->type = type_copy(t);
-            if (is_first) d->symbol->type = d->type;
+            if (is_first) {
+                d->symbol->type = d->type;
+            }
         }
         if (d->value->kind == EXPR_ARRAY_INIT) {
             // handles [] and carrays

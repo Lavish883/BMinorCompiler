@@ -75,7 +75,9 @@ struct expr* expr_create_string_literal(const char* str) {
 
 // The symbol is shared with other nodes, so it is not freed here
 void expr_delete(struct expr* e) {
-    if (!e) return;
+    if (!e) {
+        return;
+    }
     expr_delete(e->left);
     expr_delete(e->right);
     expr_delete(e->next);
@@ -281,6 +283,18 @@ void expr_resolve(struct expr* e) {
     expr_resolve(e->next);
 }
 
+// Only variables, parameters and array elements can be changed
+static bool expr_is_assignable(struct expr* e) {
+    while (e->kind == EXPR_GROUP) {
+        e = e->left;
+    }
+    if (e->kind == EXPR_NAME) {
+        // the name of a function is a label, not a variable
+        return e->type->kind != TYPE_FUNCTION || e->symbol->kind == SYMBOL_PARAM;
+    }
+    return e->kind == EXPR_ARRAY_ACCESS;
+}
+
 struct type* expr_typecheck(struct expr* e) {
     if (!e) return NULL;
     struct type* lt = expr_typecheck(e->left);
@@ -321,7 +335,7 @@ struct type* expr_typecheck(struct expr* e) {
             result = type_copy(lt);
             break;
         case EXPR_ASSIGN:
-            if (!(e->left->kind == EXPR_ARRAY_ACCESS || e->left->kind == EXPR_NAME)) {
+            if (!expr_is_assignable(e->left)) {
                 printf("Error: Invalid left hand side of assignment expression: ");
                 expr_print(e->left, 0);
                 printf("\n");
@@ -458,6 +472,12 @@ struct type* expr_typecheck(struct expr* e) {
         }
         case EXPR_POST_DEC:
         case EXPR_POST_INC: {
+            if (!expr_is_assignable(e->left)) {
+                printf("Error: Invalid operand for post-increment or decrement: ");
+                expr_print(e->left, 0);
+                printf("\n");
+                exit(1);
+            }
             if (lt->kind != TYPE_INTEGER) {
                 printf("Error: Post-increment and decrement operators requires an integer operand: ");
                 expr_print(e, 0);
