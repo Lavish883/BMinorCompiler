@@ -1,0 +1,12 @@
+/* auto can't infer a variable from a void call */
+
+f: function void () =
+{
+	print 1;
+}
+
+main: function integer () =
+{
+	x: auto = f();
+	return 0;
+}

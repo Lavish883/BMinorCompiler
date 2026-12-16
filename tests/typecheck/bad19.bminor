@@ -1,0 +1,13 @@
+/* auto can't make a variable that holds a function */
+
+twice: function integer (n: integer) =
+{
+	return n * 2;
+}
+
+g: auto = twice;
+
+main: function integer () =
+{
+	return g(2);
+}

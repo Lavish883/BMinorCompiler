@@ -107,6 +107,13 @@ void decl_typecheck(struct decl* d) {
     if (d->value) {
         struct type* t = expr_typecheck(d->value);
         if (d->type->kind == TYPE_AUTO) {
+            // ban auto, void, and function variables
+            if (t->kind == TYPE_VOID || t->kind == TYPE_FUNCTION || t->kind == TYPE_AUTO) {
+                printf("Error: %s: cannot infer a variable type from ", d->name);
+                type_print(t, 0);
+                printf("\n");
+                exit(1);
+            }
             // auto: the declared type becomes the initializer's type
             bool is_first = d->symbol->type == d->type;
             type_delete(d->type);
