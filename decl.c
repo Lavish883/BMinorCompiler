@@ -207,6 +207,11 @@ void decl_codegen(struct decl* d) {
             break;
         // Declaring a function...
         case TYPE_FUNCTION:
+            // A prototype has no code
+            if (d->code == NULL) {
+                break;
+            }
+            fprintf(fp, ".text\n");
             fprintf(fp, ".global %s\n", d->name);
             fprintf(fp, "%s: \n", d->name);
             int num_of_params = get_num_params(d);
@@ -217,9 +222,9 @@ void decl_codegen(struct decl* d) {
                     );
 
             for (int i = 0; i < num_of_params; i++) {
-                fprintf(fp, "pushq %s", arg_registers[i]);
+                fprintf(fp, "pushq %s\n", arg_registers[i]);
             }
-            fprintf(fp, "subq $%d, %%rsp", num_of_locals * 8);
+            fprintf(fp, "subq $%d, %%rsp\n", num_of_locals * 8);
 
             fprintf(fp,
                     "pushq %%rbx\n"
@@ -229,7 +234,7 @@ void decl_codegen(struct decl* d) {
                     "pushq %%r15\n");
 
             stmt_codegen(d->code);
-            fprintf(fp, "%s_epilogue: \n", d->name);
+            fprintf(fp, ".%s_epilogue: \n", d->name);
             fprintf(fp,
                     "popq %%r15\n"
                     "popq %%r14\n"
