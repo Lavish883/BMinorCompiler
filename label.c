@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include "label.h"
 
 // Fixed size label makes for simple implementation
