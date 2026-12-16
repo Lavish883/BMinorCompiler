@@ -14,6 +14,7 @@ int yylex(void);
 extern const char* const token_names[];
 void print_scan_error(void);
 struct decl* parser_result = NULL;
+FILE* fp = NULL;
 
 int main(int argc, char* argv[]) {
     if (argc < 3) {

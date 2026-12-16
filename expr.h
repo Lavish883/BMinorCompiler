@@ -45,6 +45,7 @@ struct expr {
     struct expr* left;
     struct expr* right;
     struct type* type; /* set by expr_typecheck */
+    int reg; /* set by expr_codegen */
 
     /* used by various leaf exprs */
     const char* name;
