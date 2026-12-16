@@ -298,8 +298,7 @@ static bool expr_is_assignable(struct expr* e) {
 struct type* expr_typecheck(struct expr* e) {
     if (!e) return NULL;
     struct type* lt = expr_typecheck(e->left);
-    // skip rechecks
-    struct type* rt = (e->kind == EXPR_CALL) ? NULL : expr_typecheck(e->right);
+    struct type* rt = expr_typecheck(e->right);
     struct type* result;
     switch (e->kind) {
         case EXPR_INTEGER_LITERAL:
@@ -472,14 +471,8 @@ struct type* expr_typecheck(struct expr* e) {
         }
         case EXPR_POST_DEC:
         case EXPR_POST_INC: {
-            if (!expr_is_assignable(e->left)) {
-                printf("Error: Invalid operand for post-increment or decrement: ");
-                expr_print(e->left, 0);
-                printf("\n");
-                exit(1);
-            }
-            if (lt->kind != TYPE_INTEGER) {
-                printf("Error: Post-increment and decrement operators requires an integer operand: ");
+            if (!expr_is_assignable(e->left) || lt->kind != TYPE_INTEGER) {
+                printf("Error: Post-increment and decrement operators require an integer variable or array element: ");
                 expr_print(e, 0);
                 printf("\n");
                 exit(1);
@@ -535,9 +528,8 @@ struct type* expr_typecheck(struct expr* e) {
             while (current) {
                 struct type* current_type = expr_typecheck(current);
                 // Nested arrays must be written as nested lists, not array values
-                if (current->left->kind != EXPR_ARRAY_INIT &&
-                    (current_type->kind == TYPE_ARRAY || current_type->kind == TYPE_CARRAY)) {
-                    printf("Error: an array element of a brace list must be a brace list: ");
+                if (!type_is_atomic(current_type) && current->left->kind != EXPR_ARRAY_INIT) {
+                    printf("Error: a list element must be an atomic value or a list: ");
                     expr_print(current->left, 0);
                     printf("\n");
                     exit(1);

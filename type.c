@@ -61,8 +61,6 @@ void type_resolve(struct type *t) {
         param_list_resolve(t->params, 0);
     }
 }
-struct type *type_copy(struct type *t);
-void type_delete(struct type *t);
 
 bool type_is_atomic(struct type *t)
 {
@@ -74,9 +72,6 @@ bool type_equals(struct type *a, struct type *b)
 {
     if (a == NULL && b == NULL) {
         return true;
-    }
-    if ((a != NULL && b == NULL) || (a == NULL && b != NULL)) {
-        return false;
     }
     if ((a != NULL && b == NULL) || (a == NULL && b != NULL)) {
         return false;

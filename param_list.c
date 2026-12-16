@@ -84,9 +84,7 @@ void param_list_fcall_compare(struct expr* arg_expr_list, struct param_list* par
     struct expr* arg_expr_head = arg_expr_list;
     struct param_list* def_p_list = params;
     while(arg_expr_list && def_p_list) {
-        struct type* t = expr_typecheck(arg_expr_list);
-        
-        if(!type_equals(t, def_p_list->type)) {
+        if(!type_equals(arg_expr_list->type, def_p_list->type)) {
             printf("Error: Function definition types do not match function argument types");
             printf("\n\tDefinition list:");
             param_list_print(params, 0);
@@ -95,7 +93,6 @@ void param_list_fcall_compare(struct expr* arg_expr_list, struct param_list* par
             printf("\n");
             exit(1);
         }
-        type_delete(t);
         arg_expr_list = arg_expr_list->right;
         def_p_list = def_p_list->next;
     }

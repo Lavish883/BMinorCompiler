@@ -36,7 +36,5 @@ void type_delete(struct type *t);
 bool type_is_atomic(struct type *t);
 bool type_equals(struct type *a, struct type *b);
 void type_coerce_array(struct type *declared, struct type *init);
-struct type* type_copy(struct type *t);
-void type_delete(struct type *t);
 
 #endif

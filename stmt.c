@@ -216,7 +216,6 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
         }
         case STMT_PRINT: {
             type_delete(expr_typecheck(s->expr));
-            // only atomic values can be printed
             for (struct expr* arg = s->expr; arg; arg = arg->right) {
                 if (!type_is_atomic(arg->left->type)) {
                     printf("Error: cannot print ");
@@ -239,15 +238,13 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
             // a bare return has type void (Q2.1)
             t = s->expr ? expr_typecheck(s->expr) : type_create(TYPE_VOID, 0, 0, 0, false);
             if(func_sym->type->subtype->kind == TYPE_AUTO) {
-                // functions can only return atomic types or void
                 if (!type_is_atomic(t) && t->kind != TYPE_VOID) {
                     printf("Error: %s: cannot infer a return type from ", func_sym->name);
                     type_print(t, 0);
                     printf("\n");
                     exit(1);
                 }
-                type_delete(func_sym->type->subtype);
-                func_sym->type->subtype = type_copy(t);
+                func_sym->type->subtype->kind = t->kind;
             } else if (!type_equals(t, func_sym->type->subtype)) {
                 printf("Error: Return expression type doesn't match function return type: ");
                 expr_print(s->expr, 0);
@@ -255,7 +252,6 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
                 exit(1);
             }
             type_delete(t);
-            type_delete(expr_typecheck(s->expr));
             break;
         }
         case STMT_BLOCK: {

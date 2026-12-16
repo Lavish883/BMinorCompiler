@@ -83,20 +83,12 @@ void decl_resolve(struct decl* d) {
 // Global redeclarations must keep the same type, just like C.
 static void decl_compare(struct decl* d) {
     struct type* first = d->symbol->type;
-    if (d->type == first) {
-        // d is the first declaration
-        return; 
-    }    
     if (d->type->kind == TYPE_FUNCTION && first->kind == TYPE_FUNCTION) {
         if (d->type->subtype->kind == TYPE_AUTO) {
-            // auto: take the return type
-            type_delete(d->type->subtype);
-            d->type->subtype = type_copy(first->subtype);
+            // auto: take the return type, always atomic or void
+            d->type->subtype->kind = first->subtype->kind;
         }
-        if (type_equals(d->type->subtype, first->subtype)) {
-            param_list_compare(d->type->params, d->symbol);
-            return;
-        }
+        param_list_compare(d->type->params, d->symbol);
     }
     if (!type_equals(d->type, first)) {
         printf("Error: %s: type differs from its earlier declaration\n", d->name);
@@ -108,32 +100,20 @@ void decl_typecheck(struct decl* d) {
     if (!d) return;
     if (d->value) {
         struct type* t = expr_typecheck(d->value);
-        // Arrays can only be initialized by array initializers.
-        if ((t->kind == TYPE_ARRAY || t->kind == TYPE_CARRAY) && d->value->kind != EXPR_ARRAY_INIT) {
-            printf("Error: %s: an array can only be initialized with a list\n", d->name);
+        if (!type_is_atomic(t) && d->value->kind != EXPR_ARRAY_INIT) {
+            printf("Error: %s: an initializer must be an atomic value or a list, not ", d->name);
+            type_print(t, 0);
+            printf("\n");
             exit(1);
         }
         if (d->type->kind == TYPE_AUTO) {
-            // ban auto, void, and function variables
-            if (t->kind == TYPE_VOID || t->kind == TYPE_FUNCTION || t->kind == TYPE_AUTO) {
-                printf("Error: %s: cannot infer a variable type from ", d->name);
-                type_print(t, 0);
-                printf("\n");
-                exit(1);
-            }
-            // auto: the declared type becomes the initializer's type
-            bool is_first = d->symbol->type == d->type;
-            type_delete(d->type);
-            d->type = type_copy(t);
-            if (is_first) {
-                d->symbol->type = d->type;
-            }
+            // auto: becomes the initializer's type in place, as the symbol may share it
+            struct type* inferred = type_copy(t);
+            *d->type = *inferred;
+            free(inferred);
         }
-        if (d->value->kind == EXPR_ARRAY_INIT) {
-            // handles [] and carrays
-            type_coerce_array(d->type, t);
-        }
-        decl_compare(d);
+        // handles [] and carrays
+        type_coerce_array(d->type, t);
         if (!type_equals(t, d->type)) {
             printf("Error: %s: initializer has type ", d->name);
             type_print(t, 0);
@@ -143,14 +123,7 @@ void decl_typecheck(struct decl* d) {
             exit(1);
         }
         type_delete(t);
-    } else if (d->code) {
-        decl_compare(d);
-        stmt_typecheck(d->code, d->symbol);
-        if (d->symbol->type->subtype->kind == TYPE_AUTO) {
-            // no return statement
-            d->symbol->type->subtype->kind = TYPE_VOID;
-        }
-    } else {
+    } else if (!d->code) {
         for (struct type* t = d->type; t; t = t->subtype) {
             if (t->kind == TYPE_ARRAY || t->kind == TYPE_CARRAY) {
                 /* no initializer: array size > 0 */
@@ -168,7 +141,14 @@ void decl_typecheck(struct decl* d) {
                 break;
             }
         }
-        decl_compare(d);
+    }
+    decl_compare(d);
+    if (d->code) {
+        stmt_typecheck(d->code, d->symbol);
+        if (d->symbol->type->subtype->kind == TYPE_AUTO) {
+            // no return statement
+            d->symbol->type->subtype->kind = TYPE_VOID;
+        }
     }
     decl_typecheck(d->next);
 }

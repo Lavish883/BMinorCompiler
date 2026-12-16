@@ -1,4 +1,4 @@
-/* No function name can't be assigned, even with the same type */
+/* A function name can't be assigned, even with the same type */
 
 f: function integer () =
 {

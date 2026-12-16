@@ -1,0 +1,11 @@
+/* A list can't have void elements */
+
+f: function void () =
+{
+	return;
+}
+
+main: function void () =
+{
+	a: auto = {f(), f()};
+}
