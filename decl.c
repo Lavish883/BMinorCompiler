@@ -162,6 +162,7 @@ int get_num_params(struct decl* d) {
         count++;
         p = p->next;
     }
+    return count;
 }
 
 int get_num_local_variables(struct decl* d) {
@@ -177,7 +178,7 @@ int get_num_local_variables(struct decl* d) {
     return count;
 }
 
-char arg_registers[] = {
+const char* arg_registers[] = {
     "%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9"
 };
 
@@ -206,6 +207,7 @@ void decl_codegen(struct decl* d) {
             break;
         // Declaring a function...
         case TYPE_FUNCTION:
+            fprintf(fp, ".global %s\n", d->name);
             fprintf(fp, "%s: \n", d->name);
             int num_of_params = get_num_params(d);
             int num_of_locals = get_num_local_variables(d);
