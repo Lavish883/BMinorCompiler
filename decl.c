@@ -165,14 +165,14 @@ int get_num_params(struct decl* d) {
     return count;
 }
 
-int get_num_local_variables(struct decl* d) {
-    if (d->type->kind != TYPE_FUNCTION) return 0;
+int get_num_local_variables(struct stmt* s) {
     int count = 0;
-    struct stmt* s = d->code;
     while (s != NULL) {
         if (s->kind == STMT_DECL) {
             count++;
         }
+        count += get_num_local_variables(s->body);
+        count += get_num_local_variables(s->else_body);
         s = s->next;
     }
     return count;
@@ -215,7 +215,7 @@ void decl_codegen(struct decl* d) {
             fprintf(fp, ".global %s\n", d->name);
             fprintf(fp, "%s: \n", d->name);
             int num_of_params = get_num_params(d);
-            int num_of_locals = get_num_local_variables(d);
+            int num_of_locals = get_num_local_variables(d->code);
             fprintf(fp,
                     "pushq %%rbp\n"
                     "movq  %%rsp, %%rbp\n"
