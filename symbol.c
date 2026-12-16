@@ -99,3 +99,9 @@ struct symbol* symbol_copy(struct symbol *s){
     copy->which = s->which;
     return copy;
 }
+
+// Returns the address of a symbol
+const char* symbol_codegen(struct symbol* s) {
+    // TODO
+    return NULL;
+}

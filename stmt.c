@@ -277,3 +277,8 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
     }
     stmt_typecheck(s->next, func_sym);
 }
+
+// Generates a statement and the ones after it
+void stmt_codegen(struct stmt* s) {
+    // TODO
+}

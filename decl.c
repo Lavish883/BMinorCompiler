@@ -172,3 +172,8 @@ void decl_typecheck(struct decl* d) {
     }
     decl_typecheck(d->next);
 }
+
+// Generates a global variable, a local variable or a function
+void decl_codegen(struct decl* d) {
+    // TODO
+}

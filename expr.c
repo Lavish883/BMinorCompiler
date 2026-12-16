@@ -603,3 +603,8 @@ struct type* expr_typecheck(struct expr* e) {
     e->type = type_copy(result);
     return result;
 }
+
+// Generates an expression and leaves its value in a scratch register
+void expr_codegen(struct expr* e) {
+    // TODO
+}
