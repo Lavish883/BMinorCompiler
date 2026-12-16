@@ -580,6 +580,12 @@ struct type* expr_typecheck(struct expr* e) {
                 printf("\n");
                 exit(1);
             }
+            if (lt->subtype->kind == TYPE_AUTO) {
+                printf("Error: the return type of this call is not known yet: ");
+                expr_print(e, 0);
+                printf("\n");
+                exit(1);
+            }
             param_list_fcall_compare(e->right, lt->params);
             result = type_copy(lt->subtype);
             break;

@@ -1,0 +1,7 @@
+/* An auto function can't call itself before its first return */
+
+f: function auto (n: integer) =
+{
+	if (n > 0) print f(n - 1);
+	return n;
+}

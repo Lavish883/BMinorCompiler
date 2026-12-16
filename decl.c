@@ -146,6 +146,10 @@ void decl_typecheck(struct decl* d) {
     } else if (d->code) {
         decl_compare(d);
         stmt_typecheck(d->code, d->symbol);
+        if (d->symbol->type->subtype->kind == TYPE_AUTO) {
+            // no return statement
+            d->symbol->type->subtype->kind = TYPE_VOID;
+        }
     } else {
         for (struct type* t = d->type; t; t = t->subtype) {
             if (t->kind == TYPE_ARRAY || t->kind == TYPE_CARRAY) {
