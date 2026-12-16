@@ -102,6 +102,19 @@ struct symbol* symbol_copy(struct symbol *s){
 
 // Returns the address of a symbol
 const char* symbol_codegen(struct symbol* s) {
-    // TODO
-    return NULL;
+    if(!s) return NULL;
+
+    size_t buf_size = 256;
+    char* buf = malloc(sizeof(char) * buf_size);
+    if(!buf) {
+        printf("Error: failed to allocate space for symbol codegen\n");
+        return NULL;
+    }
+
+    if(s->kind == SYMBOL_GLOBAL)
+        snprintf(buf, buf_size, "%s", s->name);
+    else
+        snprintf(buf, buf_size, "-%d(%%rbp)", (s->which + 1) * 8);
+
+    return buf;
 }
