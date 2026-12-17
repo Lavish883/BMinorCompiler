@@ -26,6 +26,6 @@ struct symbol* scope_lookup_current(const char* name);
 struct symbol* scope_lookup(const char* name);
 struct symbol* symbol_create(symbol_t kind, struct type* type, char* name, bool fn_defined);
 struct symbol* symbol_copy(struct symbol* s);
-const char* symbol_codegen(struct symbol* s);
+char* symbol_codegen(struct symbol* s);
 
 #endif

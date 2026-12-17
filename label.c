@@ -14,7 +14,7 @@ int label_create(void) {
 }
 
 // Returns the text of a label
-const char* label_name(int label) {
+char* label_name(int label) {
     char* name = malloc(sizeof(char) * LABEL_SIZE);
     if(!name) return NULL;
 

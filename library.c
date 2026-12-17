@@ -57,3 +57,19 @@ long integer_power( long x, long y )
 	return result;
 }
 
+// Compare two strings
+// return 0 on failure
+// return 1 on success
+int string_compare(char* a, char* b)
+{
+    if(!a && !b) return 1;
+    if(!a && b || a && !b) return 0;
+
+    int idx = 0;
+    while(a[i] != '\0' && b[i] != '\0' && a[i] == b[i])
+        i++;
+
+    // Check if loop stopped because both strings hit a null terminator
+    // or if there was a character mismatch
+    return a[i] == b[i];
+}

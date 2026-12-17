@@ -101,7 +101,7 @@ struct symbol* symbol_copy(struct symbol *s){
 }
 
 // Returns the address of a symbol
-const char* symbol_codegen(struct symbol* s) {
+char* symbol_codegen(struct symbol* s) {
     if(!s) return NULL;
 
     size_t buf_size = 256;
