@@ -277,7 +277,7 @@ void stmt_typecheck(struct stmt* s, struct symbol* func_sym) {
 }
 
 // Generates a statement and the ones after it
-void stmt_codegen(struct stmt* s) {
+void stmt_codegen(struct stmt* s, struct decl* d) {
     if (!s) {
         return;
     }
@@ -297,28 +297,101 @@ void stmt_codegen(struct stmt* s) {
             fprintf(fp, "cmpq $0, %s\n", scratch_name(s->expr->reg));
             scratch_free(s->expr->reg);
             fprintf(fp, "je %s\n", label_name(else_label));
-            stmt_codegen(s->body);
+            stmt_codegen(s->body, d);
             fprintf(fp, "jmp %s\n", label_name(done_label));
             fprintf(fp, "%s:\n", label_name(else_label));
-            stmt_codegen(s->else_body);
+            stmt_codegen(s->else_body, d);
             fprintf(fp, "%s:\n", label_name(done_label));
             break;
         }
         case STMT_RETURN:
             expr_codegen(s->expr);
             fprintf(fp, "movq %s, %%rax\n", scratch_name(s->expr->reg));
-            // TODO: jump to the epilogue, which needs the name of the function
+            fprintf(fp, "jmp .%s_epilogue\n", d->name);
             scratch_free(s->expr->reg);
             break;
-        case STMT_FOR:
-            // TODO
+        case STMT_FOR: {
+            char* top_label = label_name(label_create());
+            char* done_label = label_name(label_create());
+
+            if(s->init_expr)
+                expr_codegen(s->init_expr);
+
+            fprintf(fp, "%s:\n", top_label);
+            if(s->expr)
+            {
+                expr_codegen(s->expr);
+                fprintf(fp, "cmpq $0, %s\n", scratch_name(s->expr->reg));
+                fprintf(fp, "je %s\n", done_label);
+            }
+
+            stmt_codegen(s->body, d);
+
+            if(s->next_expr)
+                expr_codegen(s->next_expr);
+
+            fprintf(fp, "jmp %s\n", top_label);
+            fprintf(fp, "%s:\n", done_label);
+
+            if(s->init_expr)
+                scratch_free(s->init_expr->reg);
+            if(s->expr)
+                scratch_free(s->expr->reg);
+            if(s->next_expr)
+                scratch_free(s->next_expr->reg);
+
+            free(top_label);
+            free(done_label);
+            }
             break;
         case STMT_PRINT:
-            // TODO
+            if(s->expr)
+            {
+                struct expr* e = s->expr;
+                while(e)
+                {
+                    expr_codegen(e->left);
+                    e->reg = e->left->reg;
+
+                    fprintf(fp, "pushq %%r10\n");
+                    fprintf(fp, "pushq %%r11\n");
+
+                    switch(e->type->kind)
+                    {
+                        case TYPE_BOOLEAN:
+                            fprintf(fp, "movq %s, %%rdi\n", scratch_name(e->reg));
+                            fprintf(fp, "call print_boolean\n");
+                            break;
+                        case TYPE_CHARACTER:
+                            fprintf(fp, "movq %s, %%rdi\n", scratch_name(e->reg));
+                            fprintf(fp, "call print_character\n");
+                            break;
+                        case TYPE_INTEGER:
+                            fprintf(fp, "movq %s, %%rdi\n", scratch_name(e->reg));
+                            fprintf(fp, "call print_integer\n");
+                            break;
+                        case TYPE_STRING:
+                            fprintf(fp, "movq %s, %%rdi\n", scratch_name(e->reg));
+                            fprintf(fp, "call print_string\n");
+                            break;
+                        default:
+                            fprintf(fp, "Error: Non printable type passed to print");
+                            type_print(e->type, 0);
+                            fprintf(fp, "\n");
+                            break;
+                    }
+
+                    fprintf(fp, "popq %%r11\n");
+                    fprintf(fp, "popq %%r10\n");
+
+                    scratch_free(e->reg);
+                    e = e->right;
+               }
+            }
             break;
         case STMT_BLOCK:
-            // TODO
+            stmt_codegen(s->body, d);
             break;
     }
-    stmt_codegen(s->next);
+    stmt_codegen(s->next, d);
 }

@@ -8,6 +8,8 @@
 #include "scratch.h"
 #include "label.h"
 
+static void escape_string_chars(const char* input, char* output);
+
 struct expr* expr_create(expr_t kind, struct expr* left, struct expr* right) {
     struct expr* e = malloc(sizeof(struct expr));
     if (!e) {
@@ -657,21 +659,21 @@ void expr_codegen(struct expr* e) {
             int counter = scratch_alloc();
             int multiplier = scratch_alloc();
 
-            printf("movq %s, %%rax\n", scratch_name(e->left->reg));
-            printf("movq %s, %s\n", scratch_name(e->right->reg), scratch_name(counter));
-            printf("movq %s, %s\n", scratch_name(e->left->reg), scratch_name(multiplier));
+            fprintf(fp, "movq %s, %%rax\n", scratch_name(e->left->reg));
+            fprintf(fp, "movq %s, %s\n", scratch_name(e->right->reg), scratch_name(counter));
+            fprintf(fp, "movq %s, %s\n", scratch_name(e->left->reg), scratch_name(multiplier));
 
             char* loop = label_name(label_create());
             char* done = label_name(label_create());
 
-            printf("%s:\n", loop);
-            printf("cmpq $1, %s\n", scratch_name(counter));
-            printf("jle %s\n", done);
-            printf("imulq %s\n", scratch_name(multiplier));
-            printf("dec %s\n", scratch_name(counter));
-            printf("jmp %s\n", loop);
-            printf("%s:\n", done);
-            printf("movq %%rax, %s\n", scratch_name(e->right->reg));
+            fprintf(fp, "%s:\n", loop);
+            fprintf(fp, "cmpq $1, %s\n", scratch_name(counter));
+            fprintf(fp, "jle %s\n", done);
+            fprintf(fp, "imulq %s\n", scratch_name(multiplier));
+            fprintf(fp, "dec %s\n", scratch_name(counter));
+            fprintf(fp, "jmp %s\n", loop);
+            fprintf(fp, "%s:\n", done);
+            fprintf(fp, "movq %%rax, %s\n", scratch_name(e->right->reg));
 
             e->reg = e->right->reg;
             scratch_free(counter);
@@ -684,7 +686,11 @@ void expr_codegen(struct expr* e) {
             break;
         case EXPR_POSITIVE:
         case EXPR_NEGATIVE:
-            // TODO
+            expr_codegen(e->left);
+            if(e->kind == EXPR_NEGATIVE)
+                fprintf(fp, "subq $0, %s\n", scratch_name(e->left->reg));
+
+            e->reg = e->left->reg;
             break;
         case EXPR_POST_INC:
         case EXPR_POST_DEC: {
@@ -714,13 +720,13 @@ void expr_codegen(struct expr* e) {
             char* fail = label_name(label_create());
             char* done = label_name(label_create());
 
-            printf("cmpq %s, %s\n", scratch_name(e->right->reg), scratch_name(e->left->reg));
-            printf("%s %s\n", cmp_op, fail);
-            printf("movq $1, %s\n", scratch_name(e->left->reg));
-            printf("jmp %s\n", done);
-            printf("%s:\n", fail);
-            printf("movq $0, %s\n", scratch_name(e->left->reg));
-            printf("%s:\n", done);
+            fprintf(fp, "cmpq %s, %s\n", scratch_name(e->right->reg), scratch_name(e->left->reg));
+            fprintf(fp, "%s %s\n", cmp_op, fail);
+            fprintf(fp, "movq $1, %s\n", scratch_name(e->left->reg));
+            fprintf(fp, "jmp %s\n", done);
+            fprintf(fp, "%s:\n", fail);
+            fprintf(fp, "movq $0, %s\n", scratch_name(e->left->reg));
+            fprintf(fp, "%s:\n", done);
 
             e->reg = e->left->reg;
             scratch_free(e->right->reg);
@@ -734,24 +740,24 @@ void expr_codegen(struct expr* e) {
             expr_codegen(e->right);
 
             if(e->type->kind == TYPE_STRING) {
-                 printf("movq %s, %%rdi\n", scratch_name(e->left->reg));
-                 printf("movq %s, %%rsi\n", scratch_name(e->right->reg));
-                 printf("call string_compare\n");
-                 printf("cmpq $%d, %%rax\n", e->kind == EXPR_EQUAL ? 1 : 0);
+                 fprintf(fp, "movq %s, %%rdi\n", scratch_name(e->left->reg));
+                 fprintf(fp, "movq %s, %%rsi\n", scratch_name(e->right->reg));
+                 fprintf(fp, "call string_compare\n");
+                 fprintf(fp, "cmpq $%d, %%rax\n", e->kind == EXPR_EQUAL ? 1 : 0);
             } else {
-                printf("cmpq %s, %s\n", scratch_name(e->left->reg),
+                fprintf(fp, "cmpq %s, %s\n", scratch_name(e->left->reg),
                                         scratch_name(e->right->reg));
             }
 
             char* fail = label_name(label_create());
             char* done = label_name(label_create());
 
-            printf("%s %s\n", e->kind == EXPR_EQUAL ? "jne" : "je", fail);
-            printf("movq $1, %s\n", scratch_name(e->right->reg));
-            printf("jmp %s\n", done);
-            printf("%s:\n", fail);
-            printf("movq $0, %s\n", scratch_name(e->right->reg));
-            printf("%s:\n", done);
+            fprintf(fp, "%s %s\n", e->kind == EXPR_EQUAL ? "jne" : "je", fail);
+            fprintf(fp, "movq $1, %s\n", scratch_name(e->right->reg));
+            fprintf(fp, "jmp %s\n", done);
+            fprintf(fp, "%s:\n", fail);
+            fprintf(fp, "movq $0, %s\n", scratch_name(e->right->reg));
+            fprintf(fp, "%s:\n", done);
 
             e->reg = e->right->reg;
             scratch_free(e->left->reg);
@@ -766,15 +772,15 @@ void expr_codegen(struct expr* e) {
             char* fail = label_name(label_create());
             char* done = label_name(label_create());
 
-            printf("cmpq $1, %s\n", scratch_name(e->left->reg));
-            printf("jne %s\n", fail);
-            printf("cmpq $1, %s\n", scratch_name(e->right->reg));
-            printf("jne %s\n", fail);
-            printf("movq $1, %s\n", scratch_name(e->right->reg));
-            printf("jmp %s\n", done);
-            printf("%s:", fail);
-            printf("movq $0, %s\n", scratch_name(e->right->reg));
-            printf("%s:", done);
+            fprintf(fp, "cmpq $1, %s\n", scratch_name(e->left->reg));
+            fprintf(fp, "jne %s\n", fail);
+            fprintf(fp, "cmpq $1, %s\n", scratch_name(e->right->reg));
+            fprintf(fp, "jne %s\n", fail);
+            fprintf(fp, "movq $1, %s\n", scratch_name(e->right->reg));
+            fprintf(fp, "jmp %s\n", done);
+            fprintf(fp, "%s:", fail);
+            fprintf(fp, "movq $0, %s\n", scratch_name(e->right->reg));
+            fprintf(fp, "%s:", done);
 
             e->reg = e->right->reg;
             scratch_free(e->left->reg);
@@ -790,15 +796,15 @@ void expr_codegen(struct expr* e) {
             char* success = label_name(label_create());
             char* done = label_name(label_create());
 
-            printf("cmpq $1, %s\n", scratch_name(e->left->reg));
-            printf("je %s\n", success);
-            printf("cmpq $1, %s\n", scratch_name(e->right->reg));
-            printf("je %s\n", success);
-            printf("movq $0, %s\n", scratch_name(e->right->reg));
-            printf("jmp %s\n", done);
-            printf("%s:", success);
-            printf("movq $1, %s\n", scratch_name(e->right->reg));
-            printf("%s:", done);
+            fprintf(fp, "cmpq $1, %s\n", scratch_name(e->left->reg));
+            fprintf(fp, "je %s\n", success);
+            fprintf(fp, "cmpq $1, %s\n", scratch_name(e->right->reg));
+            fprintf(fp, "je %s\n", success);
+            fprintf(fp, "movq $0, %s\n", scratch_name(e->right->reg));
+            fprintf(fp, "jmp %s\n", done);
+            fprintf(fp, "%s:", success);
+            fprintf(fp, "movq $1, %s\n", scratch_name(e->right->reg));
+            fprintf(fp, "%s:", done);
 
             e->reg = e->right->reg;
             scratch_free(e->left->reg);
@@ -812,13 +818,13 @@ void expr_codegen(struct expr* e) {
             char* success = label_name(label_create());
             char* done = label_name(label_create());
 
-            printf("cmpq $0, %s\n", scratch_name(e->left->reg));
-            printf("je %s\n", success);
-            printf("movq $0, %s\n", scratch_name(e->left->reg));
-            printf("jmp %s\n", done);
-            printf("%s:\n", success);
-            printf("movq $1, %s\n", scratch_name(e->left->reg));
-            printf("%s:\n", done);
+            fprintf(fp, "cmpq $0, %s\n", scratch_name(e->left->reg));
+            fprintf(fp, "je %s\n", success);
+            fprintf(fp, "movq $0, %s\n", scratch_name(e->left->reg));
+            fprintf(fp, "jmp %s\n", done);
+            fprintf(fp, "%s:\n", success);
+            fprintf(fp, "movq $1, %s\n", scratch_name(e->left->reg));
+            fprintf(fp, "%s:\n", done);
 
             e->reg = e->left->reg;
             free(success);
@@ -827,8 +833,8 @@ void expr_codegen(struct expr* e) {
             break;
         case EXPR_CALL:
             // Save caller-saved registers
-            printf("pushq %%r10\n");
-            printf("pushq %%r11\n");
+            fprintf(fp, "pushq %%r10\n");
+            fprintf(fp, "pushq %%r11\n");
 
             if(e->left->symbol) {
                 char* param_regs[] = {"%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9"};
@@ -837,7 +843,7 @@ void expr_codegen(struct expr* e) {
                 while(temp && i < 6)
                 {
                     expr_codegen(temp->left);
-                    printf("movq %s, %s\n", scratch_name(temp->left->reg), param_regs[i]);
+                    fprintf(fp, "movq %s, %s\n", scratch_name(temp->left->reg), param_regs[i]);
                     scratch_free(temp->left->reg);
 
                     temp = temp->right;
@@ -846,22 +852,22 @@ void expr_codegen(struct expr* e) {
 
                 while(temp)
                 {
-                    printf("pushq %s\n", scratch_name(temp->left->reg));
+                    fprintf(fp, "pushq %s\n", scratch_name(temp->left->reg));
                     temp = temp->right;
                 }
             }
 
-            printf("call %s\n", e->left->name);
+            fprintf(fp, "call %s\n", e->left->name);
 
             // Retrieve caller-saved registers
-            printf("popq %%r11\n");
-            printf("popq %%r10\n");
+            fprintf(fp, "popq %%r11\n");
+            fprintf(fp, "popq %%r10\n");
 
             // If function has non void return type
             if(e->left->symbol && e->left->symbol->type->subtype->kind != TYPE_VOID)
             {
                 e->reg = scratch_alloc();
-                printf("movq %%rax, %s\n", scratch_name(e->reg));
+                fprintf(fp, "movq %%rax, %s\n", scratch_name(e->reg));
             }
 
             break;
@@ -875,18 +881,73 @@ void expr_codegen(struct expr* e) {
             // TODO
             break;
         case EXPR_GROUP:
-            // TODO
+            expr_codegen(e->left);
+            e->reg = e->left->reg;
             break;
         case EXPR_INTEGER_LITERAL:
         case EXPR_BOOLEAN_LITERAL:
         case EXPR_CHAR_LITERAL:
-            // TODO
+            e->reg = scratch_alloc();
+            fprintf(fp, "movq $%d, %s\n", e->literal_value, scratch_name(e->reg));
             break;
-        case EXPR_STRING_LITERAL:
-            // TODO
+        case EXPR_STRING_LITERAL: {
+            e->reg = scratch_alloc();
+            char* str = label_name(label_create());
+            char* str_ptr = label_name(label_create());
+
+            // Max string size is 255 so 1024 should cover any amount of escaped chars
+            char output[1024] = {0};
+            escape_string_chars(e->string_literal, output);
+
+            fprintf(fp, ".data\n");
+            fprintf(fp, "%s: .string \"%s\"\n", str, output);
+            fprintf(fp, "%s: .quad %s\n", str_ptr, str);
+            fprintf(fp, ".text\n");
+            fprintf(fp, "movq %s(%%rip), %s\n", str_ptr, scratch_name(e->reg));
+
+            free(str);
+            free(str_ptr);
+            }
             break;
         case EXPR_DOUBLE_LITERAL:
             // TODO
             break;
+    }
+}
+
+static void escape_string_chars(const char* input, char* output)
+{
+    int input_len = strlen(input);
+    int output_idx = 0;
+
+    for(int i = 0; i < input_len; i++)
+    {
+        switch(input[i])
+        {
+           case 0xa: // newline
+                output[output_idx] = '\\';
+                output[output_idx + 1] = 'n';
+                output_idx += 2;
+                break;
+            case 0x2f: // slash
+                output[output_idx] = '\\';
+                output[output_idx + 1] = '\\';
+                output_idx += 2;
+                break;
+            case 0x22: // double quote
+                output[output_idx] = '\\';
+                output[output_idx + 1] = '\"';
+                output_idx += 2;
+                break;
+            case 0x27: // single quote
+                output[output_idx] = '\\';
+                output[output_idx + 1] = '\'';
+                output_idx += 2;
+                break;
+            default:
+                output[output_idx] = input[i];
+                output_idx++;
+                break;
+        }
     }
 }

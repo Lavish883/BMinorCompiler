@@ -6,6 +6,7 @@
 #include "param_list.h"
 #include "stmt.h"
 #include "scratch.h"
+#include "label.h"
 
 struct decl* decl_create(char* name, struct type* type, struct expr* value, struct stmt* code, struct decl* next) {
     struct decl* d = malloc(sizeof(struct decl));
@@ -188,6 +189,8 @@ void decl_codegen(struct decl* d) {
     switch (d->type->kind) {
         // Declaring local and global integers, as an example... (see p. 193)
         case TYPE_INTEGER:
+        case TYPE_BOOLEAN:
+        case TYPE_CHARACTER:
             // If it's a local integer with an initializer...
             if (d->symbol->kind == SYMBOL_LOCAL && d->value != NULL) {
                 expr_codegen(d->value);
@@ -235,7 +238,7 @@ void decl_codegen(struct decl* d) {
                     "pushq %%r14\n"
                     "pushq %%r15\n");
 
-            stmt_codegen(d->code);
+            stmt_codegen(d->code, d);
             fprintf(fp, ".%s_epilogue: \n", d->name);
             fprintf(fp,
                     "popq %%r15\n"
@@ -247,19 +250,22 @@ void decl_codegen(struct decl* d) {
                     "popq %%rbp\n"
                     "ret\n");
             break;
-        case TYPE_BOOLEAN:
-        case TYPE_CHARACTER:
-            // TODO
-            break;
-        case TYPE_STRING:
-            // TODO
+        case TYPE_STRING: {
+            fprintf(fp, ".data\n");
+            char* str_label = label_name(label_create());
+            fprintf(fp, "%s: ", str_label);
+            fprintf(fp, ".string \"%s\"\n",  d->value ? d->value->string_literal : "");
+            fprintf(fp, "%s: .quad %s\n", d->name, str_label);
+            free(str_label);
+            }
             break;
         case TYPE_DOUBLE:
             // TODO
             break;
         case TYPE_ARRAY:
         case TYPE_CARRAY:
-            // TODO
+            fprintf(fp, ".data\n");
+            expr_codegen(d->value);
             break;
         case TYPE_VOID:
         case TYPE_AUTO:
