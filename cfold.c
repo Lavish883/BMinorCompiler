@@ -1,0 +1,143 @@
+#include <limits.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include "cfold.h"
+
+static bool is_integer(struct expr* e) {
+    return e != NULL && e->kind == EXPR_INTEGER_LITERAL;
+}
+
+// Turns e into an integer literal.
+static bool to_integer(struct expr* e, long long value) {
+    expr_delete(e->left);
+    expr_delete(e->right);
+    e->left = NULL;
+    e->right = NULL;
+    e->kind = EXPR_INTEGER_LITERAL;
+    e->literal_value = value;
+    return true;
+}
+
+static bool can_divide(long long left, long long right) {
+    return right != 0 && !(left == LLONG_MIN && right == -1);
+}
+
+// Simplifies e. Its operands are already simplified.
+static bool cfold_node(struct expr* e) {
+    bool is_left = is_integer(e->left);
+    bool are_both = is_left && is_integer(e->right);
+    long long left = is_left ? e->left->literal_value : 0;
+    long long right = are_both ? e->right->literal_value : 0;
+    unsigned long long a = left;
+    unsigned long long b = right;
+
+    switch (e->kind) {
+        case EXPR_ADD:
+            // TODO: doubles, x + 0
+            return are_both && to_integer(e, a + b);
+        case EXPR_SUB:
+            // TODO: doubles, x - 0
+            return are_both && to_integer(e, a - b);
+        case EXPR_MUL:
+            // TODO: doubles, x * 1, x * 0 (but 0 * f() still has to call f for side effects)
+            return are_both && to_integer(e, a * b);
+        case EXPR_DIV:
+            // TODO: doubles, x / 1
+            return are_both && can_divide(left, right) && to_integer(e, left / right);
+        case EXPR_MODULO:
+            // TODO: x % 1
+            return are_both && can_divide(left, right) && to_integer(e, left % right);
+        case EXPR_POWER:
+            // TODO: 2 ^ 3, x ^ 1, x ^ 2 to x * x
+            return false;
+        case EXPR_POSITIVE:
+            // TODO: +x
+            return is_left && to_integer(e, left);
+        case EXPR_NEGATIVE:
+            // TODO: -(-x)
+            return is_left && to_integer(e, -a);
+        case EXPR_GROUP:
+            // TODO: the other literals
+            return is_left && to_integer(e, left);
+        case EXPR_LESS:
+            // TODO: 1 < 2
+            return false;
+        case EXPR_LESS_EQUAL:
+            // TODO: 1 <= 2
+            return false;
+        case EXPR_GREATER:
+            // TODO: 1 > 2
+            return false;
+        case EXPR_GREATER_EQUAL:
+            // TODO: 1 >= 2
+            return false;
+        case EXPR_EQUAL:
+            // TODO: 1 == 2, also for booleans and characters
+            return false;
+        case EXPR_NOT_EQUAL:
+            // TODO: 1 != 2, also for booleans and characters
+            return false;
+        case EXPR_AND:
+            // TODO: true && x, false && x
+            return false;
+        case EXPR_OR:
+            // TODO: true || x, false || x
+            return false;
+        case EXPR_NOT:
+            // TODO: !true, !(!x)
+            return false;
+        // Nothing to simplify
+        case EXPR_ASSIGN:
+        case EXPR_POST_INC:
+        case EXPR_POST_DEC:
+        case EXPR_HASH:
+        case EXPR_ARRAY_ACCESS:
+        case EXPR_ARRAY_INIT:
+        case EXPR_ARRAY_ITEM:
+        case EXPR_CALL:
+        case EXPR_ARG:
+        case EXPR_NAME:
+        case EXPR_INTEGER_LITERAL:
+        case EXPR_DOUBLE_LITERAL:
+        case EXPR_BOOLEAN_LITERAL:
+        case EXPR_CHAR_LITERAL:
+        case EXPR_STRING_LITERAL:
+            return false;
+    }
+    return false;
+}
+
+bool expr_cfold(struct expr* e) {
+    if (!e) {
+        return false;
+    }
+    bool changed = expr_cfold(e->left);
+    changed |= expr_cfold(e->right);
+    changed |= expr_cfold(e->next);
+    changed |= cfold_node(e);
+    return changed;
+}
+
+bool stmt_cfold(struct stmt* s) {
+    if (!s) {
+        return false;
+    }
+    bool changed = decl_cfold(s->decl);
+    changed |= expr_cfold(s->init_expr);
+    changed |= expr_cfold(s->expr);
+    changed |= expr_cfold(s->next_expr);
+    changed |= stmt_cfold(s->body);
+    changed |= stmt_cfold(s->else_body);
+    changed |= stmt_cfold(s->next);
+    return changed;
+}
+
+bool decl_cfold(struct decl* d) {
+    if (!d) {
+        return false;
+    }
+    bool changed = expr_cfold(d->value);
+    changed |= stmt_cfold(d->code);
+    changed |= decl_cfold(d->next);
+    return changed;
+}
