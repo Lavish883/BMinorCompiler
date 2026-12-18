@@ -83,6 +83,7 @@ void decl_resolve(struct decl* d) {
         type_resolve(d->type);
         stmt_resolve(d->code->body);
         scope_exit();
+        d->symbol->which = next_local;    // frame size in slots (read by decl_codegen)
     }
     decl_resolve(d->next);
 }
@@ -171,23 +172,6 @@ int get_num_params(struct decl* d) {
     return count;
 }
 
-int get_num_local_variables(struct stmt* s) {
-    int count = 0;
-    while (s != NULL) {
-        if (s->kind == STMT_DECL) {
-            count++;
-        }
-        count += get_num_local_variables(s->body);
-        count += get_num_local_variables(s->else_body);
-        s = s->next;
-    }
-    return count;
-}
-
-const char* arg_registers[] = {
-    "%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9"
-};
-
 // Generates a global variable, a local variable or a function
 void decl_codegen(struct decl* d) {
     if (!d) return;
@@ -225,16 +209,23 @@ void decl_codegen(struct decl* d) {
             fprintf(fp, ".global " FUNCTION_PREFIX "%s\n", d->name);
             fprintf(fp, FUNCTION_PREFIX "%s: \n", d->name);
             int num_of_params = get_num_params(d);
-            int num_of_locals = get_num_local_variables(d->code);
+            int slots = d->symbol->which;    // params, locals, local arrays (set by decl_resolve)
             fprintf(fp,
                     "pushq %%rbp\n"
                     "movq  %%rsp, %%rbp\n"
                     );
 
-            for (int i = 0; i < num_of_params; i++) {
-                fprintf(fp, "pushq %s\n", arg_registers[i]);
+            // param i lives at -(i+1)*8(%rbp) (stack-passed params: 16(%rbp), 24(%rbp), ...)
+            int counts[2] = {0, 0}, nstack = 0;
+            for (struct param_list* p = d->type->params; p; p = p->next) {
+                const char* r = arg_register(p->type, counts);
+                if (!r) fprintf(fp, "pushq %d(%%rbp)\n", 16 + 8 * nstack++);
+                else if (r[1] == 'x') fprintf(fp, "movq %s, %%rax\npushq %%rax\n", r);
+                else fprintf(fp, "pushq %s\n", r);
             }
-            fprintf(fp, "subq $%d, %%rsp\n", num_of_locals * 8);
+            // pad so the slots and the 5 pushes below keep %rsp 16-byte aligned at calls
+            // (aligned after pushq %rbp; System V ABI)
+            fprintf(fp, "subq $%d, %%rsp\n", (slots - num_of_params) * 8 + (slots + 5) % 2 * 8);
 
             fprintf(fp,
                     "pushq %%rbx\n"

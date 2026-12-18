@@ -800,45 +800,44 @@ void expr_codegen(struct expr* e) {
             free(done);
             }
             break;
-        case EXPR_CALL:
+        case EXPR_CALL: {
             // Save caller-saved registers
             fprintf(fp, "pushq %%r10\n");
             fprintf(fp, "pushq %%r11\n");
 
-            if(e->left->symbol) {
-                char* param_regs[] = {"%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9"};
-                int i = 0;
-                struct expr* temp = e->right; // args is e->right, e->left is the function name
-                while(temp && i < 6)
-                {
-                    expr_codegen(temp->left);
-                    fprintf(fp, "movq %s, %s\n", scratch_name(temp->left->reg), param_regs[i]);
-                    scratch_free(temp->left->reg);
-
-                    temp = temp->right;
-                    i++;
-                }
-
-                while(temp)
-                {
-                    fprintf(fp, "pushq %s\n", scratch_name(temp->left->reg));
-                    temp = temp->right;
-                }
+            // evaluate arg i into slot i*8(%rsp) before loading arg registers (so a later arg,
+            // e.g. a call or division, can't clobber an earlier one), then load registers and
+            // move stack args down in order (0(%rsp), 8(%rsp), ...). area: multiple of 16 (alignment)
+            int counts[2] = {0, 0}, area = 0, i = 0, stacked = 0;
+            for (struct expr* a = e->right; a; a = a->right) area += 8;
+            area = (area + 15) / 16 * 16;
+            if (area) fprintf(fp, "subq $%d, %%rsp\n", area);
+            for (struct expr* a = e->right; a; a = a->right, i++) {
+                expr_codegen(a->left);
+                fprintf(fp, "movq %s, %d(%%rsp)\n", scratch_name(a->left->reg), i * 8);
+                scratch_free(a->left->reg);
             }
-
+            i = 0;
+            for (struct expr* a = e->right; a; a = a->right, i++) {
+                const char* r = arg_register(a->left->type, counts);
+                if (r) fprintf(fp, "movq %d(%%rsp), %s\n", i * 8, r);
+                else fprintf(fp, "movq %d(%%rsp), %%rax\nmovq %%rax, %d(%%rsp)\n", i * 8, 8 * stacked++);
+            }
+            // variadic C functions (printf) read the vector register count from %al
+            fprintf(fp, "movl $%d, %%eax\n", counts[1] < 8 ? counts[1] : 8);
             fprintf(fp, "call %s\n", e->left->name);
+            if (area) fprintf(fp, "addq $%d, %%rsp\n", area);
 
             // Retrieve caller-saved registers
             fprintf(fp, "popq %%r11\n");
             fprintf(fp, "popq %%r10\n");
 
-            // If function has non void return type
-            if(e->left->symbol && e->left->symbol->type->subtype->kind != TYPE_VOID)
-            {
-                e->reg = scratch_alloc();
-                fprintf(fp, "movq %%rax, %s\n", scratch_name(e->reg));
+            // result: %xmm0 (doubles), %rax (others), none (-1, void)
+            struct type* ret = e->left->symbol->type->subtype;
+            e->reg = ret->kind == TYPE_VOID ? -1 : scratch_alloc();
+            if (e->reg >= 0)
+                fprintf(fp, "movq %s, %s\n", ret->kind == TYPE_DOUBLE ? "%xmm0" : "%rax", scratch_name(e->reg));
             }
-
             break;
         case EXPR_ARG:
             // TODO
