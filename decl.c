@@ -72,6 +72,11 @@ void decl_resolve(struct decl* d) {
         symbol_t kind = scope_level() > 1 ? SYMBOL_LOCAL : SYMBOL_GLOBAL;
         d->symbol = symbol_create(kind, d->type, d->name, false);
         if (kind == SYMBOL_LOCAL) d->symbol->which = next_local++;
+        if (kind == SYMBOL_LOCAL && (d->type->kind == TYPE_ARRAY || d->type->kind == TYPE_CARRAY)) {
+            // array: [length][elements] take the slots after its pointer ([] arrays: initializer size)
+            next_local += d->type->array_size + 1;
+            for (struct expr* i = d->type->size_defined || !d->value ? NULL : d->value->next; i; i = i->next) next_local++;
+        }
         scope_bind(d->name, d->symbol);
     }
     if (defines) {
@@ -174,13 +179,48 @@ int get_num_params(struct decl* d) {
 }
 
 // write constant initializer v (folded first: -5, (2*3), ...) as one .quad
+// (a number, or the address of a string literal in .rodata)
 static void data_value(struct decl* d, struct expr* v) {
     while (expr_cfold(v)) {}
+    if (v && v->kind == EXPR_STRING_LITERAL) {
+        char* str = label_name(label_create());
+        fprintf(fp, ".section .rodata\n%s: .string %s\n.data\n.quad %s\n", str, v->string_literal, str);
+        free(str);
+        return;
+    }
     if (v && v->kind != EXPR_INTEGER_LITERAL && v->kind != EXPR_BOOLEAN_LITERAL && v->kind != EXPR_CHAR_LITERAL) {
         fprintf(stderr, "Error: global %s must have a constant initializer\n", d->name);
         exit(1);
     }
     fprintf(fp, ".quad %lld\n", v ? v->literal_value : 0);
+}
+
+// layout: [length][element 0][element 1]... (value: pointer to element 0,
+// so #a is -8(ptr) and a[i] is 8*i(ptr))
+static void array_decl_codegen(struct decl* d) {
+    long long n = d->type->array_size;
+    if (d->type->subtype->kind == TYPE_ARRAY || d->type->subtype->kind == TYPE_CARRAY) {
+        fprintf(stderr, "Error: %s: arrays of arrays are not supported by code generation\n", d->name);
+        exit(1);
+    }
+    struct expr* item = d->value ? d->value->next : NULL;
+    if (d->symbol->kind == SYMBOL_GLOBAL) {
+        char* data = label_name(label_create());
+        fprintf(fp, ".data\n.quad %lld\n%s:\n", n, data);
+        for (long long i = 0; i < n; i++, item = item ? item->next : NULL) data_value(d, item ? item->left : NULL);
+        fprintf(fp, "%s: .quad %s\n", d->name, data);
+        free(data);
+        return;
+    }
+    // local: n + 1 slots after the pointer's slot (reserved by decl_resolve)
+    int base = (d->symbol->which + (int)n + 1) * 8;   // element 0 at -base(%rbp)
+    fprintf(fp, "movq $%lld, -%d(%%rbp)\n", n, base + 8);
+    for (long long i = 0; i < n; i++, item = item ? item->next : NULL) {
+        expr_codegen(item ? item->left : NULL);
+        fprintf(fp, "movq %s, -%d(%%rbp)\n", item ? scratch_name(item->left->reg) : "$0", base - (int)i * 8);
+        if (item) scratch_free(item->left->reg);
+    }
+    fprintf(fp, "leaq -%d(%%rbp), %%rax\nmovq %%rax, %s\n", base, symbol_codegen(d->symbol));
 }
 
 // Generates a global variable, a local variable or a function
@@ -276,8 +316,7 @@ void decl_codegen(struct decl* d) {
             break;
         case TYPE_ARRAY:
         case TYPE_CARRAY:
-            fprintf(fp, ".data\n");
-            expr_codegen(d->value);
+            array_decl_codegen(d);
             break;
         case TYPE_VOID:
         case TYPE_AUTO:

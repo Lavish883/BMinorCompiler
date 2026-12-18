@@ -601,6 +601,24 @@ struct type* expr_typecheck(struct expr* e) {
     return result;
 }
 
+// address of array element e (EXPR_ARRAY_ACCESS) into e->reg. array (not carray) indexes
+// are checked against the length (unsigned compare, so negatives fail too); a bad index aborts
+static void array_address_codegen(struct expr* e) {
+    expr_codegen(e->left);
+    expr_codegen(e->right);
+    const char* base = scratch_name(e->left->reg);
+    const char* index = scratch_name(e->right->reg);
+    if (e->left->type->kind == TYPE_ARRAY) {
+        char* ok = label_name(label_create());
+        fprintf(fp, "cmpq -8(%s), %s\njb %s\nmovq %s, %%rdi\nmovq -8(%s), %%rsi\ncall bminor_array_bounds_error\n%s:\n",
+                base, index, ok, index, base, ok);
+        free(ok);
+    }
+    fprintf(fp, "leaq (%s,%s,8), %s\n", base, index, base);
+    scratch_free(e->right->reg);
+    e->reg = e->left->reg;
+}
+
 // Generates an expression and leaves its value in a scratch register
 void expr_codegen(struct expr* e) {
     if (!e) {
@@ -626,8 +644,14 @@ void expr_codegen(struct expr* e) {
         case EXPR_ASSIGN: {
             struct expr* target = e->left;
             while (target->kind == EXPR_GROUP) target = target->left;
+            if (target->kind == EXPR_ARRAY_ACCESS) array_address_codegen(target); // a[i] = value
             expr_codegen(e->right);
-            fprintf(fp, "movq %s, %s\n", scratch_name(e->right->reg), symbol_codegen(target->symbol));
+            if (target->kind == EXPR_ARRAY_ACCESS) {
+                fprintf(fp, "movq %s, (%s)\n", scratch_name(e->right->reg), scratch_name(target->reg));
+                scratch_free(target->reg);
+            } else {
+                fprintf(fp, "movq %s, %s\n", scratch_name(e->right->reg), symbol_codegen(target->symbol));
+            }
             e->reg = e->right->reg;
             }
             break;
@@ -688,10 +712,18 @@ void expr_codegen(struct expr* e) {
             break;
         case EXPR_POST_INC:
         case EXPR_POST_DEC: {
-            // value is the old one (load it, then update the variable in memory)
+            // value is the old one (load it, then update the variable or element in memory)
             const char* op = e->kind == EXPR_POST_INC ? "incq" : "decq";
             struct expr* target = e->left;
             while (target->kind == EXPR_GROUP) target = target->left;
+            if (target->kind == EXPR_ARRAY_ACCESS) {
+                array_address_codegen(target);
+                e->reg = scratch_alloc();
+                fprintf(fp, "movq (%s), %s\n", scratch_name(target->reg), scratch_name(e->reg));
+                fprintf(fp, "%s (%s)\n", op, scratch_name(target->reg));
+                scratch_free(target->reg);
+                break;
+            }
             expr_codegen(e->left);
             char* sym_code = symbol_codegen(target->symbol);
             fprintf(fp, "%s %s\n", op, sym_code);
@@ -843,10 +875,19 @@ void expr_codegen(struct expr* e) {
             // TODO
             break;
         case EXPR_ARRAY_ACCESS:
+            // a[i]: load the element
+            array_address_codegen(e);
+            fprintf(fp, "movq (%s), %s\n", scratch_name(e->reg), scratch_name(e->reg));
+            break;
         case EXPR_HASH:
+            // #a: length (stored just before element 0)
+            expr_codegen(e->left);
+            fprintf(fp, "movq -8(%s), %s\n", scratch_name(e->left->reg), scratch_name(e->left->reg));
+            e->reg = e->left->reg;
+            break;
         case EXPR_ARRAY_INIT:
         case EXPR_ARRAY_ITEM:
-            // TODO
+            // handled by array_decl_codegen (only valid in array declarations)
             break;
         case EXPR_GROUP:
             expr_codegen(e->left);
