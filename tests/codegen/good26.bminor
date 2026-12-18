@@ -1,6 +1,23 @@
 // tests complex initializer in global var
-x:integer = 7 * 8 + 5;
+x: integer = 7 * 8 + 5;
+bar: function void (a: integer, b: integer);
+foo: function integer (a: integer, b: integer) =
+{
+    print a, " ", b, "\n";
+    return a + b;
+}
+test_unary_minus: integer = -6;
+test_unary_positive: integer = 8;
+test_boolean: boolean = true;
+test_boolean2: boolean = !(false);
+
 main: function integer () =
 {
-	print x;
+    print x, "\n";
+    print test_unary_minus, "\n";
+    print test_unary_positive, "\n";
+    print test_boolean, "\n";
+    print test_boolean2, "\n";
+    print foo(3, 4), "\n";
+    return 0;
 }
