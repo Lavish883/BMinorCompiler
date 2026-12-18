@@ -6,7 +6,7 @@
 #include "helpers.h"
 #include "stack.h"
 #include "symbol.h"
-
+#include "dead_branch_elim.h"
 #include "parser.out.h"
 
 extern FILE* yyin;
@@ -23,6 +23,7 @@ static void optimize(struct decl* program) {
     bool changed = true;
     while (changed) {
         changed = decl_cfold(program);
+        changed |= decl_dead_branch_elim(program);
     }
 }
 

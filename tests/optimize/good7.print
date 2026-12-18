@@ -1,0 +1,38 @@
+g: function boolean () =
+{
+    print "g ran\n";
+    return true;
+}
+count: function integer () =
+{
+    i: integer = 0;
+    for (i = 0;; i++) {
+        if (i == 3) {
+            return i;
+        }
+    }
+    return -1;
+}
+main: function integer () =
+{
+    x: integer = 5;
+    i: integer = 9;
+    print "a ";
+    print "b ";
+    {
+    }
+    print "c ";
+    print "d ";
+    {
+        print "e ";
+    }
+    if (x < 3) {
+        print "never ";
+    } else {
+        print "f ";
+    }
+    print "\n";
+    i = 0;
+    print i, " ", count(), "\n";
+    return 0;
+}
