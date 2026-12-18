@@ -1,0 +1,14 @@
+f: function integer () =
+{
+    print "f ";
+    return 6;
+}
+main: function integer () =
+{
+    x: integer = 7;
+    print x, " ", x, " ", x, " ", x, " ", x, " ", 0, " ", 0, " ", x, "\n";
+    print 0 - x, " ", 0 / x, "\n";
+    print f() * 0, "\n";
+    print f() + 0, "\n";
+    return 0;
+}

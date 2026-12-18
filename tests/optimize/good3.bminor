@@ -1,0 +1,15 @@
+// tests x % 1 -> 0: a name, literals, a negative value, inside a larger expression and
+// in the middle of a print list; f() % 1 must still call f (it prints)
+f: function integer () =
+{
+    print "f ran ";
+    return 5;
+}
+main: function integer () =
+{
+    x: integer = 13;
+    y: integer = - 7;
+    print x % 1, " ", 7 % 1, " ", y % 1, " ", (x % 1) + 1, " ", x % 1 * 4, "\n";
+    print f() % 1, "\n";
+    return x % 1;
+}

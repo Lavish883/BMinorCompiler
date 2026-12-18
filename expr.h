@@ -69,7 +69,6 @@ struct expr* expr_create_string_literal(const char* str);
 // Added new one to deal with array literal
 struct expr* expr_create_array_init(struct expr* elements);
 struct expr* expr_create_array_item(struct expr* element, struct expr* next);
-
 void expr_delete(struct expr* e);
 
 void expr_print(struct expr* e, int indent);

@@ -1,0 +1,11 @@
+main: function integer () =
+{
+    x: integer = 5;
+    d: double = 1.5;
+    n: integer = 3;
+    print 1024, " ", 1, " ", -8, " ", 1, "\n";
+    print 4052555153018976267, " ", -420491770248316829, "\n";
+    print x, " ", x * x, " ", d, " ", d * d, " ", x, "\n";
+    print 0 ^ n, " ", 1, "\n";
+    return x * x;
+}

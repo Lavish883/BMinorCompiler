@@ -1,0 +1,16 @@
+// tests identities with integers: x + 0, 0 + x, x - 0, x * 1, 1 * x, x * 0, 0 * x, x / 1;
+// what must not change: 0 - x, 0 / x (traps when x is 0), f() * 0 and f() + 0 (f still runs)
+f: function integer () =
+{
+    print "f ";
+    return 6;
+}
+main: function integer () =
+{
+    x: integer = 7;
+    print x + 0, " ", 0 + x, " ", x - 0, " ", x * 1, " ", 1 * x, " ", x * 0, " ", 0 * x, " ", x / 1, "\n";
+    print 0 - x, " ", 0 / x, "\n";
+    print f() * 0, "\n";
+    print f() + 0, "\n";
+    return x * 0;
+}

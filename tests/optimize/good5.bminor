@@ -1,0 +1,10 @@
+// tests doubles: folding (1.5 + 2.25, 5.0 - 0.5, 1.5 * 4.0, 7.0 / 2.0), x + 0.0, 0.0 + x,
+// x - 0.0, x * 1.0, 1.0 * x, x / 1.0, x * 0.0, 0.0 * x; 0.0 / x (NaN when x is 0) and 1.0 / 0.0 (inf) must not change
+main: function integer () =
+{
+    x: double = 2.5;
+    print 1.5 + 2.25, " ", 5.0 - 0.5, " ", 1.5 * 4.0, " ", 7.0 / 2.0, " ", 1.0 / 0.0, "\n";
+    print x + 0.0, " ", 0.0 + x, " ", x - 0.0, " ", x * 1.0, " ", 1.0 * x, " ", x / 1.0, "\n";
+    print x * 0.0, " ", 0.0 * x, " ", 0.0 / x, "\n";
+    return 0;
+}

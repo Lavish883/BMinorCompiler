@@ -1,0 +1,13 @@
+f: function integer () =
+{
+    print "f ran ";
+    return 5;
+}
+main: function integer () =
+{
+    x: integer = 13;
+    y: integer = -7;
+    print 0, " ", 0, " ", 0, " ", 1, " ", 0, "\n";
+    print f() % 1, "\n";
+    return 0;
+}

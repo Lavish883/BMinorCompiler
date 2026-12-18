@@ -1,0 +1,14 @@
+// tests ^: 2 ^ 10, 2 ^ 0, (-2) ^ 3, 2 ^ (-1) (1 at run time: the loop runs 0 times),
+// 3 ^ 39 and 3 ^ 41 (wraps), x ^ 1 -> x, x ^ 2 -> x * x (integer and double, in the middle
+// of a print list); what must not change: 0 ^ n is 0 when n > 0 (only 0 ^ 0 is 1)
+main: function integer () =
+{
+    x: integer = 5;
+    d: double = 1.5;
+    n: integer = 3;
+    print 2 ^ 10, " ", 2 ^ 0, " ", (- 2) ^ 3, " ", 2 ^ (- 1), "\n";
+    print 3 ^ 39, " ", 3 ^ 41, "\n";
+    print x ^ 1, " ", x ^ 2, " ", d ^ 1, " ", d ^ 2, " ", x, "\n";
+    print 0 ^ n, " ", 0 ^ 0, "\n";
+    return x ^ 2;
+}
