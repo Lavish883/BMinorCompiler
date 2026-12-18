@@ -82,3 +82,8 @@ void bminor_array_bounds_error(long index, long length)
 	fprintf(stderr, "Error: array index %ld is out of bounds (array length %ld)\n", index, length);
 	exit(1);
 }
+
+void print_double( double d )
+{
+	printf("%g",d);
+}

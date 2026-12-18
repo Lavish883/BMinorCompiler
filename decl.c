@@ -179,20 +179,26 @@ int get_num_params(struct decl* d) {
 }
 
 // write constant initializer v (folded first: -5, (2*3), ...) as one .quad
-// (a number, or the address of a string literal in .rodata)
+// (a number, double bits, or the address of a string literal in .rodata)
 static void data_value(struct decl* d, struct expr* v) {
     while (expr_cfold(v)) {}
-    if (v && v->kind == EXPR_STRING_LITERAL) {
+    union { double d; long long i; } x = {.i = v ? v->literal_value : 0};
+    if (!v || v->kind == EXPR_INTEGER_LITERAL || v->kind == EXPR_BOOLEAN_LITERAL || v->kind == EXPR_CHAR_LITERAL) {
+        // number (or 0): x.i already set
+    } else if (v->kind == EXPR_DOUBLE_LITERAL) {
+        x.d = v->double_literal;
+    } else if (v->kind == EXPR_NEGATIVE && v->left->kind == EXPR_DOUBLE_LITERAL) {
+        x.d = -v->left->double_literal;   // cfold keeps negative doubles as -(literal)
+    } else if (v->kind == EXPR_STRING_LITERAL) {
         char* str = label_name(label_create());
         fprintf(fp, ".section .rodata\n%s: .string %s\n.data\n.quad %s\n", str, v->string_literal, str);
         free(str);
         return;
-    }
-    if (v && v->kind != EXPR_INTEGER_LITERAL && v->kind != EXPR_BOOLEAN_LITERAL && v->kind != EXPR_CHAR_LITERAL) {
+    } else {
         fprintf(stderr, "Error: global %s must have a constant initializer\n", d->name);
         exit(1);
     }
-    fprintf(fp, ".quad %lld\n", v ? v->literal_value : 0);
+    fprintf(fp, ".quad %lld\n", x.i);
 }
 
 // layout: [length][element 0][element 1]... (value: pointer to element 0,
@@ -231,6 +237,7 @@ void decl_codegen(struct decl* d) {
         case TYPE_INTEGER:
         case TYPE_BOOLEAN:
         case TYPE_CHARACTER:
+        case TYPE_DOUBLE:
             // If it's a local integer with an initializer...
             if (d->symbol->kind == SYMBOL_LOCAL && d->value != NULL) {
                 expr_codegen(d->value);
@@ -310,9 +317,6 @@ void decl_codegen(struct decl* d) {
             fprintf(fp, "%s: .quad %s\n", d->name, str_label);
             free(str_label);
             }
-            break;
-        case TYPE_DOUBLE:
-            // TODO
             break;
         case TYPE_ARRAY:
         case TYPE_CARRAY:

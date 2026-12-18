@@ -619,9 +619,41 @@ static void array_address_codegen(struct expr* e) {
     e->reg = e->left->reg;
 }
 
+static bool is_double(struct expr* e) {
+    return e->type && e->type->kind == TYPE_DOUBLE;
+}
+
+// doubles live in scratch registers (IEEE 754 bits), moved to %xmm0/%xmm1 for
+// arithmetic and comparisons (returns false otherwise)
+static bool double_codegen(struct expr* e) {
+    static const char* ops[EXPR_GROUP + 1] = {
+        [EXPR_ADD] = "addsd %xmm1, %xmm0\nmovq %xmm0", [EXPR_SUB] = "subsd %xmm1, %xmm0\nmovq %xmm0",
+        [EXPR_MUL] = "mulsd %xmm1, %xmm0\nmovq %xmm0", [EXPR_DIV] = "divsd %xmm1, %xmm0\nmovq %xmm0",
+        // comparisons use above (a < b as b > a): NaN sets carry, zero and parity flags
+        // (so every NaN comparison except != is false)
+        [EXPR_LESS] = "ucomisd %xmm0, %xmm1\nseta %al\nmovzbq %al",
+        [EXPR_LESS_EQUAL] = "ucomisd %xmm0, %xmm1\nsetae %al\nmovzbq %al",
+        [EXPR_GREATER] = "ucomisd %xmm1, %xmm0\nseta %al\nmovzbq %al",
+        [EXPR_GREATER_EQUAL] = "ucomisd %xmm1, %xmm0\nsetae %al\nmovzbq %al",
+        [EXPR_EQUAL] = "ucomisd %xmm1, %xmm0\nsete %al\nsetnp %cl\nandb %cl, %al\nmovzbq %al",
+        [EXPR_NOT_EQUAL] = "ucomisd %xmm1, %xmm0\nsetne %al\nsetp %cl\norb %cl, %al\nmovzbq %al",
+    };
+    if (!ops[e->kind] || !is_double(e->left)) return false;
+    expr_codegen(e->left);
+    expr_codegen(e->right);
+    const char* r = scratch_name(e->left->reg);
+    fprintf(fp, "movq %s, %%xmm0\nmovq %s, %%xmm1\n%s, %s\n", r, scratch_name(e->right->reg), ops[e->kind], r);
+    scratch_free(e->right->reg);
+    e->reg = e->left->reg;
+    return true;
+}
+
 // Generates an expression and leaves its value in a scratch register
 void expr_codegen(struct expr* e) {
     if (!e) {
+        return;
+    }
+    if (double_codegen(e)) {
         return;
     }
     switch (e->kind) {
@@ -680,7 +712,7 @@ void expr_codegen(struct expr* e) {
             scratch_free(e->left->reg);
             break;
         case EXPR_POWER: {
-            // result = 1 times base, exponent times; x^0 == 1
+            // result = 1 (or 1.0) times base, exponent times; x^0 == 1
             expr_codegen(e->left);
             expr_codegen(e->right);
             int result = scratch_alloc();
@@ -690,9 +722,12 @@ void expr_codegen(struct expr* e) {
             char* loop = label_name(label_create());
             char* done = label_name(label_create());
 
-            fprintf(fp, "movq $1, %s\n", res);
+            fprintf(fp, is_double(e) ? "movabsq $0x3ff0000000000000, %s\n" : "movq $1, %s\n", res);
             fprintf(fp, "%s:\ncmpq $0, %s\njle %s\n", loop, exponent, done);
-            fprintf(fp, "imulq %s, %s\n", base, res);
+            if (is_double(e))
+                fprintf(fp, "movq %s, %%xmm0\nmovq %s, %%xmm1\nmulsd %%xmm1, %%xmm0\nmovq %%xmm0, %s\n", res, base, res);
+            else
+                fprintf(fp, "imulq %s, %s\n", base, res);
             fprintf(fp, "decq %s\njmp %s\n%s:\n", exponent, loop, done);
 
             e->reg = result;
@@ -706,7 +741,7 @@ void expr_codegen(struct expr* e) {
         case EXPR_NEGATIVE:
             expr_codegen(e->left);
             if(e->kind == EXPR_NEGATIVE)
-                fprintf(fp, "negq %s\n", scratch_name(e->left->reg));
+                fprintf(fp, is_double(e) ? "btcq $63, %s\n" : "negq %s\n", scratch_name(e->left->reg));
 
             e->reg = e->left->reg;
             break;
@@ -915,8 +950,12 @@ void expr_codegen(struct expr* e) {
             free(str_ptr);
             }
             break;
-        case EXPR_DOUBLE_LITERAL:
-            // TODO
+        case EXPR_DOUBLE_LITERAL: {
+            // IEEE 754 bits (see double_codegen)
+            union { double d; long long i; } x = {.d = e->double_literal};
+            e->reg = scratch_alloc();
+            fprintf(fp, "movabsq $%lld, %s\n", x.i, scratch_name(e->reg));
+            }
             break;
     }
 }

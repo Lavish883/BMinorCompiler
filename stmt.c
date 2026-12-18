@@ -305,9 +305,10 @@ void stmt_codegen(struct stmt* s, struct decl* d) {
             break;
         }
         case STMT_RETURN:
-            if (s->expr) { // not a bare return
+            if (s->expr) { // not a bare return (doubles return in %xmm0)
                 expr_codegen(s->expr);
-                fprintf(fp, "movq %s, %%rax\n", scratch_name(s->expr->reg));
+                fprintf(fp, "movq %s, %s\n", scratch_name(s->expr->reg),
+                        s->expr->type->kind == TYPE_DOUBLE ? "%xmm0" : "%rax");
                 scratch_free(s->expr->reg);
             }
             fprintf(fp, "jmp .%s_epilogue\n", d->name);
@@ -374,6 +375,10 @@ void stmt_codegen(struct stmt* s, struct decl* d) {
                         case TYPE_STRING:
                             fprintf(fp, "movq %s, %%rdi\n", scratch_name(e->reg));
                             fprintf(fp, "call print_string\n");
+                            break;
+                        case TYPE_DOUBLE:
+                            fprintf(fp, "movq %s, %%xmm0\n", scratch_name(e->reg));
+                            fprintf(fp, "call print_double\n");
                             break;
                         default:
                             fprintf(fp, "Error: Non printable type passed to print");
