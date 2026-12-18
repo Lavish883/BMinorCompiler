@@ -1,0 +1,10 @@
+// x must not overwrite a[0]
+
+
+a: auto = {1};
+y: integer = 7;
+main: function integer () = {
+    x: integer = 5;
+    print a[0], " ", x, " ", y, "\n";
+    return 0;
+}
