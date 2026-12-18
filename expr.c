@@ -722,6 +722,16 @@ void expr_codegen(struct expr* e) {
             char* loop = label_name(label_create());
             char* done = label_name(label_create());
 
+            // doubles: base ^ -n == (1.0 / base) ^ n
+            if (is_double(e)) {
+                char* positive = label_name(label_create());
+                fprintf(fp, "cmpq $0, %s\njge %s\nnegq %s\n", exponent, positive, exponent);
+                fprintf(fp, "movabsq $0x3ff0000000000000, %%rax\nmovq %%rax, %%xmm0\n");
+                fprintf(fp, "movq %s, %%xmm1\ndivsd %%xmm1, %%xmm0\nmovq %%xmm0, %s\n", base, base);
+                fprintf(fp, "%s:\n", positive);
+                free(positive);
+            }
+
             fprintf(fp, is_double(e) ? "movabsq $0x3ff0000000000000, %s\n" : "movq $1, %s\n", res);
             fprintf(fp, "%s:\ncmpq $0, %s\njle %s\n", loop, exponent, done);
             if (is_double(e))

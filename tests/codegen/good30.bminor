@@ -1,0 +1,6 @@
+// negative exponents on doubles: base ^ -n == (1.0 / base) ^ n
+main: function integer () = {
+    n: integer = -2;
+    print 2.0 ^ -1, " ", 2.0 ^ n, " ", 2.0 ^ 3, " ", 2.0 ^ 0, " ", 2 ^ 3, "\n";
+    return 0;
+}
