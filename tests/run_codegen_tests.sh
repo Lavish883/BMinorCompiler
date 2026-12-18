@@ -1,5 +1,7 @@
 #!/bin/sh
 # Usage: $0 TEST_DIR ERRORS_ONLY BINARY LIBRARY_C
+# environment: BMINOR_FLAGS=-O to compile with optimizations
+# an optional goodN.print holds the expected --print -O output
 #
 # Compiles, links and runs each good*.bminor, comparing its output with goodN.expected:
 # stdout, then a last line "[exit N]" (or "[exit *]" for any exit code).
@@ -52,7 +54,15 @@ do
     actual="$testfile.run.out"
     expected="${testfile%.bminor}.expected"
 
-    if ! "$binary" --codegen "$testfile" "$asm" > "$workdir/log" 2>&1; then
+    # goodN.print (optional): the program as printed by --print -O (checks what -O does)
+    print="${testfile%.bminor}.print"
+    if [ -f "$print" ] && ! "$binary" --print "$testfile" -O 2>&1 | cmp -s - "$print"; then
+        fail "$testfile" "--print -O differs from $(basename "$print")"
+        continue
+    fi
+
+    # BMINOR_FLAGS (e.g. -O) is passed to the compiler
+    if ! "$binary" --codegen "$testfile" "$asm" $BMINOR_FLAGS > "$workdir/log" 2>&1; then
         fail "$testfile" "codegen failed: $(head -n 1 "$workdir/log")"
         continue
     fi

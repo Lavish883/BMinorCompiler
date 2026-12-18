@@ -1,0 +1,8 @@
+main: function integer () =
+{
+    y: integer = -3;
+    z: double = 0.0;
+    c: boolean = true;
+    print y, " ", z, " ", c, " ", !c, " ", y, " ", c, "\n";
+    return 0;
+}

@@ -1,6 +1,10 @@
+// -O (a6): ast rewrites, repeated until nothing changes (see docs/A6_code_improvement.md).
+// only literal kinds are checked (not types), because --print -O runs without the typechecker
 #include <limits.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include "cfold.h"
 
 static bool is_integer(struct expr* e) {
@@ -33,6 +37,27 @@ static bool to_literal(struct expr* e, expr_t kind, long long value) {
     return true;
 }
 
+// e is replaced by its operand child (the other operand is deleted; e's list next is kept)
+static bool become(struct expr* e, struct expr* child) {
+    struct expr* next = e->next;
+    expr_delete(child == e->left ? e->right : e->left);
+    type_delete(e->type);
+    *e = *child;
+    e->next = next;
+    free(child);
+    return true;
+}
+
+// -(-x) -> x and !(!x) -> x (also without parentheses)
+static bool double_negation(struct expr* e) {
+    struct expr* inner = e->left;
+    while (is_kind(inner, EXPR_GROUP)) inner = inner->left;
+    if (!is_kind(inner, e->kind)) return false;
+    become(e, e->left);                                   // e becomes (-x) or -x
+    while (is_kind(e, EXPR_GROUP)) become(e, e->left);    // ... then -x
+    return become(e, e->left);                             // ... then x
+}
+
 // Simplifies e. Its operands are already simplified.
 static bool cfold_node(struct expr* e) {
     bool is_left = is_integer(e->left);
@@ -41,6 +66,11 @@ static bool cfold_node(struct expr* e) {
     long long right = are_both ? e->right->literal_value : 0;
     unsigned long long a = left;
     unsigned long long b = right;
+    struct expr* l = e->left;
+    struct expr* r = e->right;
+    bool doubles = is_kind(l, EXPR_DOUBLE_LITERAL) && is_kind(r, EXPR_DOUBLE_LITERAL);
+    double x = doubles ? l->double_literal : 0;
+    double y = doubles ? r->double_literal : 0;
 
     switch (e->kind) {
         case EXPR_ADD:
@@ -65,38 +95,38 @@ static bool cfold_node(struct expr* e) {
             // TODO: +x
             return is_left && to_integer(e, left);
         case EXPR_NEGATIVE:
-            // TODO: -(-x)
+            if (double_negation(e)) return true;
             return is_left && to_integer(e, -a);
         case EXPR_GROUP:
-            // (literal) -> literal (integers, booleans, chars; TODO: doubles, strings)
-            if (!is_left && !is_kind(e->left, EXPR_BOOLEAN_LITERAL) && !is_kind(e->left, EXPR_CHAR_LITERAL)) return false;
-            return to_literal(e, e->left->kind, e->left->literal_value);
+            // (literal), (name), ((x)) (other groups keep their parentheses)
+            return l && ((!l->left && !l->right) || l->kind == EXPR_GROUP) && become(e, l);
         case EXPR_LESS:
-            // TODO: 1 < 2
-            return false;
         case EXPR_LESS_EQUAL:
-            // TODO: 1 <= 2
-            return false;
         case EXPR_GREATER:
-            // TODO: 1 > 2
-            return false;
         case EXPR_GREATER_EQUAL:
-            // TODO: 1 >= 2
-            return false;
         case EXPR_EQUAL:
-            // TODO: 1 == 2, also for booleans and characters
-            return false;
-        case EXPR_NOT_EQUAL:
-            // TODO: 1 != 2, also for booleans and characters
-            return false;
+        case EXPR_NOT_EQUAL: {
+            // two literals of the same kind (not NaN): c is -1, 0 or 1
+            int c;
+            if (doubles && !isnan(x) && !isnan(y)) {
+                c = (x > y) - (x < y);
+            } else if (l && r && l->kind == r->kind && (is_left || is_kind(l, EXPR_CHAR_LITERAL) || is_kind(l, EXPR_BOOLEAN_LITERAL))) {
+                c = (l->literal_value > r->literal_value) - (l->literal_value < r->literal_value);
+            } else {
+                return false;
+            }
+            bool results[] = {c < 0, c <= 0, c > 0, c >= 0, c == 0, c != 0};   // in expr_t order
+            return to_literal(e, EXPR_BOOLEAN_LITERAL, results[e->kind - EXPR_LESS]);
+        }
         case EXPR_AND:
-            // TODO: true && x, false && x
+        case EXPR_OR: {
+            bool v = e->kind == EXPR_OR;   // deciding value (false && x, true || x)
+            if (is_kind(l, EXPR_BOOLEAN_LITERAL)) return l->literal_value == v ? to_literal(e, EXPR_BOOLEAN_LITERAL, v) : become(e, r);
             return false;
-        case EXPR_OR:
-            // TODO: true || x, false || x
-            return false;
+        }
         case EXPR_NOT:
-            // !true -> false, !false -> true (TODO: !(!x))
+            // !true -> false, !false -> true
+            if (double_negation(e)) return true;
             return is_kind(e->left, EXPR_BOOLEAN_LITERAL) && to_literal(e, EXPR_BOOLEAN_LITERAL, !e->left->literal_value);
         // Nothing to simplify
         case EXPR_ASSIGN:
