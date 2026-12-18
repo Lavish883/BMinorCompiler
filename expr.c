@@ -728,11 +728,13 @@ void expr_codegen(struct expr* e) {
             expr_codegen(e->left);
             expr_codegen(e->right);
 
-            if(e->type->kind == TYPE_STRING) {
+            if(e->left->type->kind == TYPE_STRING) {
+                 // string_compare returns 1 if equal (%r10/%r11 are caller-saved)
+                 fprintf(fp, "pushq %%r10\npushq %%r11\n");
                  fprintf(fp, "movq %s, %%rdi\n", scratch_name(e->left->reg));
                  fprintf(fp, "movq %s, %%rsi\n", scratch_name(e->right->reg));
                  fprintf(fp, "call string_compare\n");
-                 fprintf(fp, "cmpq $%d, %%rax\n", e->kind == EXPR_EQUAL ? 1 : 0);
+                 fprintf(fp, "popq %%r11\npopq %%r10\ncmpl $1, %%eax\n");
             } else {
                 fprintf(fp, "cmpq %s, %s\n", scratch_name(e->left->reg),
                                         scratch_name(e->right->reg));

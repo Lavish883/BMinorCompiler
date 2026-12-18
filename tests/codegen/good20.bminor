@@ -1,9 +1,14 @@
 // tests fixes: bare return, register reuse in nested loops, integer ops (*, % and / with
-// negatives, booleans, chained assignment), x ^ 0, x++ (old value)
+// negatives, booleans, chained assignment), x ^ 0, x++ (old value), string == and !=
+// (live registers, inside a call)
 say: function void () =
 {
     print "in say\n";
     return;
+}
+eq: function boolean (a: string, b: string) =
+{
+    return a == b;
 }
 main: function integer () =
 {
@@ -31,5 +36,11 @@ main: function integer () =
     print x ^ 0, " ", x ^ 1, " ", x ^ 10, "\n";
     y: integer = x++;
     print y, x, "\n";
+    t: string = "hi";
+    m: integer = 3;
+    print m, eq(t, "hi"), eq(t, "ho"), t != "hi", t != "x", m, "\n";
+    a: string = "x";
+    n: integer = 5;
+    print n + 0, (a == "x"), n, "\n";
     return 0;
 }
