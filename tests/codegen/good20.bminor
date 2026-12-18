@@ -1,6 +1,7 @@
 // tests fixes: bare return, register reuse in nested loops, integer ops (*, % and / with
 // negatives, booleans, chained assignment), x ^ 0, x++ (old value), string == and !=
-// (live registers, inside a call)
+// (live registers, inside a call), short-circuit && and ||
+c: integer = 0;
 say: function void () =
 {
     print "in say\n";
@@ -9,6 +10,11 @@ say: function void () =
 eq: function boolean (a: string, b: string) =
 {
     return a == b;
+}
+side: function boolean () =
+{
+    c++;
+    return true;
 }
 main: function integer () =
 {
@@ -42,5 +48,12 @@ main: function integer () =
     a: string = "x";
     n: integer = 5;
     print n + 0, (a == "x"), n, "\n";
+    if (false && side()) {
+        print "bad\n";
+    }
+    if (true || side()) {
+        print "ok\n";
+    }
+    print c, "\n";
     return 0;
 }

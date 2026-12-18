@@ -756,50 +756,22 @@ void expr_codegen(struct expr* e) {
             free(done);
             }
             break;
-        case EXPR_AND: {
-            expr_codegen(e->left);
-            expr_codegen(e->right);
-
-            char* fail = label_name(label_create());
-            char* done = label_name(label_create());
-
-            fprintf(fp, "cmpq $1, %s\n", scratch_name(e->left->reg));
-            fprintf(fp, "jne %s\n", fail);
-            fprintf(fp, "cmpq $1, %s\n", scratch_name(e->right->reg));
-            fprintf(fp, "jne %s\n", fail);
-            fprintf(fp, "movq $1, %s\n", scratch_name(e->right->reg));
-            fprintf(fp, "jmp %s\n", done);
-            fprintf(fp, "%s:", fail);
-            fprintf(fp, "movq $0, %s\n", scratch_name(e->right->reg));
-            fprintf(fp, "%s:", done);
-
-            e->reg = e->right->reg;
-            scratch_free(e->left->reg);
-
-            free(fail);
-            free(done);
-            }
-            break;
+        case EXPR_AND:
         case EXPR_OR: {
-            expr_codegen(e->left);
-            expr_codegen(e->right);
-
-            char* success = label_name(label_create());
+            // short-circuit: skip the right side when the left decides (false && ..., true || ...)
             char* done = label_name(label_create());
+            const char* decided = e->kind == EXPR_AND ? "0" : "1";
 
-            fprintf(fp, "cmpq $1, %s\n", scratch_name(e->left->reg));
-            fprintf(fp, "je %s\n", success);
-            fprintf(fp, "cmpq $1, %s\n", scratch_name(e->right->reg));
-            fprintf(fp, "je %s\n", success);
-            fprintf(fp, "movq $0, %s\n", scratch_name(e->right->reg));
-            fprintf(fp, "jmp %s\n", done);
-            fprintf(fp, "%s:", success);
-            fprintf(fp, "movq $1, %s\n", scratch_name(e->right->reg));
-            fprintf(fp, "%s:", done);
+            expr_codegen(e->left);
+            const char* res = scratch_name(e->left->reg);
+            fprintf(fp, "cmpq $%s, %s\n", decided, res);
+            fprintf(fp, "je %s\n", done);
+            expr_codegen(e->right);
+            fprintf(fp, "movq %s, %s\n", scratch_name(e->right->reg), res);
+            scratch_free(e->right->reg);
+            fprintf(fp, "%s:\n", done);
 
-            e->reg = e->right->reg;
-            scratch_free(e->left->reg);
-            free(success);
+            e->reg = e->left->reg;
             free(done);
             }
             break;
