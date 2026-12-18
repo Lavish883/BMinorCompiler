@@ -1,8 +1,11 @@
 // tests fixes: bare return, register reuse in nested loops, integer ops (*, % and / with
 // negatives, booleans, chained assignment), x ^ 0, x++ (old value), string == and !=
-// (live registers, inside a call), short-circuit && and ||, = and ++ through parentheses
+// (live registers, inside a call), short-circuit && and ||, = and ++ through
+// parentheses, globals (folded initializer -5, empty string)
 c: integer = 0;
 g: integer = 0;
+neg: integer = - 5;
+empty: string;
 say: function void () =
 {
     print "in say\n";
@@ -61,5 +64,6 @@ main: function integer () =
     (g) = 7;
     (z)++;
     print z, g, "\n";
+    print neg, " [", empty, "]\n";
     return 0;
 }

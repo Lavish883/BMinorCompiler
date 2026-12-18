@@ -7,6 +7,7 @@
 #include "stmt.h"
 #include "scratch.h"
 #include "label.h"
+#include "cfold.h"
 
 struct decl* decl_create(char* name, struct type* type, struct expr* value, struct stmt* code, struct decl* next) {
     struct decl* d = malloc(sizeof(struct decl));
@@ -172,6 +173,16 @@ int get_num_params(struct decl* d) {
     return count;
 }
 
+// write constant initializer v (folded first: -5, (2*3), ...) as one .quad
+static void data_value(struct decl* d, struct expr* v) {
+    while (expr_cfold(v)) {}
+    if (v && v->kind != EXPR_INTEGER_LITERAL && v->kind != EXPR_BOOLEAN_LITERAL && v->kind != EXPR_CHAR_LITERAL) {
+        fprintf(stderr, "Error: global %s must have a constant initializer\n", d->name);
+        exit(1);
+    }
+    fprintf(fp, ".quad %lld\n", v ? v->literal_value : 0);
+}
+
 // Generates a global variable, a local variable or a function
 void decl_codegen(struct decl* d) {
     if (!d) return;
@@ -189,14 +200,8 @@ void decl_codegen(struct decl* d) {
             }
             // If it's a global integer...
             if (d->symbol->kind == SYMBOL_GLOBAL) {
-                fprintf(fp, ".data\n%s:\t.quad ", d->name);
-                // TODO: values that are not a literal, like -5
-                if (d->value) {
-                    fprintf(fp, "%lld", d->value->literal_value);
-                } else {
-                    fprintf(fp, "0");
-                }
-                fprintf(fp, "\n");
+                fprintf(fp, ".data\n%s:\t", d->name);
+                data_value(d, d->value);
             }
             break;
         // Declaring a function...
