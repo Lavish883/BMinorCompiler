@@ -72,7 +72,9 @@ void decl_resolve(struct decl* d) {
         symbol_t kind = scope_level() > 1 ? SYMBOL_LOCAL : SYMBOL_GLOBAL;
         d->symbol = symbol_create(kind, d->type, d->name, false);
         if (kind == SYMBOL_LOCAL) d->symbol->which = next_local++;
-        if (kind == SYMBOL_LOCAL && (d->type->kind == TYPE_ARRAY || d->type->kind == TYPE_CARRAY)) {
+        if (kind == SYMBOL_LOCAL && (
+            (d->type->kind == TYPE_ARRAY || d->type->kind == TYPE_CARRAY)
+            || (d->type->kind == TYPE_AUTO  && d->value && d->value->kind == EXPR_ARRAY_INIT))) {
             // array: [length][elements] take the slots after its pointer ([] arrays: initializer size)
             next_local += d->type->array_size + 1;
             for (struct expr* i = d->type->size_defined || !d->value ? NULL : d->value->next; i; i = i->next) next_local++;
