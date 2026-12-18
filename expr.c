@@ -623,10 +623,13 @@ void expr_codegen(struct expr* e) {
             e->reg = e->left->reg;
             scratch_free(e->right->reg);
             break;
-        case EXPR_ASSIGN:
+        case EXPR_ASSIGN: {
+            struct expr* target = e->left;
+            while (target->kind == EXPR_GROUP) target = target->left;
             expr_codegen(e->right);
-            fprintf(fp, "movq %s, %s\n", scratch_name(e->right->reg), symbol_codegen(e->left->symbol));
+            fprintf(fp, "movq %s, %s\n", scratch_name(e->right->reg), symbol_codegen(target->symbol));
             e->reg = e->right->reg;
+            }
             break;
         case EXPR_MUL:
             expr_codegen(e->left);
@@ -686,9 +689,12 @@ void expr_codegen(struct expr* e) {
         case EXPR_POST_INC:
         case EXPR_POST_DEC: {
             // value is the old one (load it, then update the variable in memory)
+            const char* op = e->kind == EXPR_POST_INC ? "incq" : "decq";
+            struct expr* target = e->left;
+            while (target->kind == EXPR_GROUP) target = target->left;
             expr_codegen(e->left);
-            char* sym_code = symbol_codegen(e->left->symbol);
-            fprintf(fp, "%s %s\n", e->kind == EXPR_POST_INC ? "incq" : "decq", sym_code);
+            char* sym_code = symbol_codegen(target->symbol);
+            fprintf(fp, "%s %s\n", op, sym_code);
             free(sym_code);
             e->reg = e->left->reg;
             }
