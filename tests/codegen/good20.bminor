@@ -1,4 +1,5 @@
-// tests fixes: bare return, register reuse in nested loops
+// tests fixes: bare return, register reuse in nested loops, integer ops (*, % and / with
+// negatives, booleans, chained assignment)
 say: function void () =
 {
     print "in say\n";
@@ -19,5 +20,12 @@ main: function integer () =
         }
     }
     print s, "\n";
+    print 6 * 7, " ", 7 % 3, " ", - 7 / 2, " ", 10 - 3 - 2, "\n";
+    b: boolean = 3 < 4;
+    print b, " ", !b, " ", (1 == 1) && !(2 < 1), "\n";
+    p: integer;
+    q: integer;
+    p = q = 4;
+    print p, q, "\n";
     return 0;
 }

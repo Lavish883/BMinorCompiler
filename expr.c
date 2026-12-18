@@ -632,9 +632,8 @@ void expr_codegen(struct expr* e) {
             expr_codegen(e->left);
             expr_codegen(e->right);
 
-            fprintf(fp, "movq %s, %%rax\n", scratch_name(e->left->reg));
-            fprintf(fp, "imulq %s\n",       scratch_name(e->right->reg));
-            fprintf(fp, "movq %%rax, %s\n", scratch_name(e->right->reg));
+            // two-operand imulq: right *= left (leaves %rax/%rdx alone)
+            fprintf(fp, "imulq %s, %s\n", scratch_name(e->left->reg), scratch_name(e->right->reg));
 
             e->reg = e->right->reg;
             scratch_free(e->left->reg);
