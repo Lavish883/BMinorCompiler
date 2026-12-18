@@ -1,0 +1,6 @@
+// tests complex initializer in global var
+x:integer = 7 * 8 + 5;
+main: function integer () =
+{
+	print x;
+}
