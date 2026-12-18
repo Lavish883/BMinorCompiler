@@ -305,10 +305,12 @@ void stmt_codegen(struct stmt* s, struct decl* d) {
             break;
         }
         case STMT_RETURN:
-            expr_codegen(s->expr);
-            fprintf(fp, "movq %s, %%rax\n", scratch_name(s->expr->reg));
+            if (s->expr) { // not a bare return
+                expr_codegen(s->expr);
+                fprintf(fp, "movq %s, %%rax\n", scratch_name(s->expr->reg));
+                scratch_free(s->expr->reg);
+            }
             fprintf(fp, "jmp .%s_epilogue\n", d->name);
-            scratch_free(s->expr->reg);
             break;
         case STMT_FOR: {
             char* top_label = label_name(label_create());

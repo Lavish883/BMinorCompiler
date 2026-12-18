@@ -1,0 +1,11 @@
+// tests fixes: bare return
+say: function void () =
+{
+    print "in say\n";
+    return;
+}
+main: function integer () =
+{
+    say();
+    return 0;
+}
