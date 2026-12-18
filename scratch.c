@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "scratch.h"
+#include "stdbool.h"
 
 #define SCRATCH_COUNT 7
 

@@ -40,14 +40,14 @@ int main(int argc, char* argv[]) {
     }
     argc = count;
 
-    if (argc < 3 || (strcmp(argv[1], "--codegen") == 0 && argc < 4)) {
+    if (argc < 3) {
         fprintf(stderr,
                 "Usage:\n"
                 "\t%s --scan BMINOR_SOURCE_FILE\n"
                 "\t%s --parse BMINOR_SOURCE_FILE\n"
                 "\t%s --print BMINOR_SOURCE_FILE [-O]\n"
                 "\t%s --typecheck BMINOR_SOURCE_FILE\n"
-                "\t%s --codegen BMINOR_SOURCE_FILE ASSEMBLY_FILE [-O]\n",
+                "\t%s --codegen BMINOR_SOURCE_FILE [ASSEMBLY_FILE] [-O]\n",
                 argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 1;
     }
@@ -114,16 +114,18 @@ int main(int argc, char* argv[]) {
     }
 
     if (strcmp(argv[1], "--codegen") == 0) {
-        fp = fopen(argv[3], "w");
+        // No ASSEMBLY_FILE: write the assembly to stdout.
+        const char* out_name = argc >= 4 ? argv[3] : "<stdout>";
+        fp = argc >= 4 ? fopen(argv[3], "w") : stdout;
         if (fp == NULL) {
-            perror(argv[3]);
+            perror(out_name);
             return 1;
         }
 
         decl_codegen(parser_result);
 
-        if (fclose(fp) == EOF) {
-            perror(argv[3]);
+        if (fp == stdout ? fflush(fp) == EOF : fclose(fp) == EOF) {
+            perror(out_name);
             had_error = 1;
         }
     }

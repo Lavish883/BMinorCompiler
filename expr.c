@@ -617,10 +617,11 @@ void expr_codegen(struct expr* e) {
         case EXPR_SUB:
             expr_codegen(e->left);
             expr_codegen(e->right);
+            // "subq right, left" means left = left - right
             fprintf(fp, "%s %s, %s\n", e->kind == EXPR_ADD ? "addq" : "subq",
-                    scratch_name(e->left->reg), scratch_name(e->right->reg));
-            e->reg = e->right->reg;
-            scratch_free(e->left->reg);
+                    scratch_name(e->right->reg), scratch_name(e->left->reg));
+            e->reg = e->left->reg;
+            scratch_free(e->right->reg);
             break;
         case EXPR_ASSIGN:
             expr_codegen(e->right);
@@ -688,7 +689,7 @@ void expr_codegen(struct expr* e) {
         case EXPR_NEGATIVE:
             expr_codegen(e->left);
             if(e->kind == EXPR_NEGATIVE)
-                fprintf(fp, "subq $0, %s\n", scratch_name(e->left->reg));
+                fprintf(fp, "negq %s\n", scratch_name(e->left->reg));
 
             e->reg = e->left->reg;
             break;
@@ -839,7 +840,7 @@ void expr_codegen(struct expr* e) {
             if(e->left->symbol) {
                 char* param_regs[] = {"%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9"};
                 int i = 0;
-                struct expr* temp = e;
+                struct expr* temp = e->right; // args is e->right, e->left is the function name
                 while(temp && i < 6)
                 {
                     expr_codegen(temp->left);
@@ -888,19 +889,16 @@ void expr_codegen(struct expr* e) {
         case EXPR_BOOLEAN_LITERAL:
         case EXPR_CHAR_LITERAL:
             e->reg = scratch_alloc();
-            fprintf(fp, "movq $%d, %s\n", e->literal_value, scratch_name(e->reg));
+            fprintf(fp, "movq $%lld, %s\n", e->literal_value, scratch_name(e->reg));
             break;
         case EXPR_STRING_LITERAL: {
             e->reg = scratch_alloc();
             char* str = label_name(label_create());
             char* str_ptr = label_name(label_create());
 
-            // Max string size is 255 so 1024 should cover any amount of escaped chars
-            char output[1024] = {0};
-            escape_string_chars(e->string_literal, output);
-
             fprintf(fp, ".data\n");
-            fprintf(fp, "%s: .string \"%s\"\n", str, output);
+            // string_literal already escaped
+            fprintf(fp, "%s: .string %s\n", str, e->string_literal);
             fprintf(fp, "%s: .quad %s\n", str_ptr, str);
             fprintf(fp, ".text\n");
             fprintf(fp, "movq %s(%%rip), %s\n", str_ptr, scratch_name(e->reg));
@@ -915,39 +913,4 @@ void expr_codegen(struct expr* e) {
     }
 }
 
-static void escape_string_chars(const char* input, char* output)
-{
-    int input_len = strlen(input);
-    int output_idx = 0;
 
-    for(int i = 0; i < input_len; i++)
-    {
-        switch(input[i])
-        {
-           case 0xa: // newline
-                output[output_idx] = '\\';
-                output[output_idx + 1] = 'n';
-                output_idx += 2;
-                break;
-            case 0x2f: // slash
-                output[output_idx] = '\\';
-                output[output_idx + 1] = '\\';
-                output_idx += 2;
-                break;
-            case 0x22: // double quote
-                output[output_idx] = '\\';
-                output[output_idx + 1] = '\"';
-                output_idx += 2;
-                break;
-            case 0x27: // single quote
-                output[output_idx] = '\\';
-                output[output_idx + 1] = '\'';
-                output_idx += 2;
-                break;
-            default:
-                output[output_idx] = input[i];
-                output_idx++;
-                break;
-        }
-    }
-}

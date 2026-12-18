@@ -37,12 +37,17 @@ parser.out.o: parser.out.c parser.out.h
 FORCE_PHONY: # turn phony into a dependency
 
 ### NOTE: change this to match the current assignment
-test: test_typecheck FORCE_PHONY
+test: test_codegen FORCE_PHONY
 
 ### NOTE: auto generate all tests like "test_scanner", "test_parser", etc
 test_%: tests/% $(ARTIFACT) FORCE_PHONY
 	@ find tests -type f \( -name '*.out' \) -delete
 	@ sh tests/run_all_tests.sh $< false ./$(ARTIFACT) --$*
+
+### assemble, link and run each codegen test, comparing stdout and exit code with goodN.expected
+test_run: $(ARTIFACT) FORCE_PHONY
+	@ find tests -type f \( -name '*.out' \) -delete
+	@ sh tests/run_codegen_tests.sh tests/codegen false ./$(ARTIFACT) library.c
 
 clean: FORCE_PHONY
 	find . -type f \( -name '*.out.*' -o -name '*.out' -o -name '*.o' -o -name '$(ARTIFACT)' \) -delete -print

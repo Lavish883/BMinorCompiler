@@ -53,6 +53,9 @@ void decl_print(struct decl* d, int indent) {
     decl_print(d->next, indent);
 }
 
+int get_num_params(struct decl* d);
+static int next_local = 0;   // stack slot for the next local in the function being resolved
+
 void decl_resolve(struct decl* d) {
     if (!d) return;
     expr_resolve(d->value);
@@ -67,12 +70,14 @@ void decl_resolve(struct decl* d) {
     } else {
         symbol_t kind = scope_level() > 1 ? SYMBOL_LOCAL : SYMBOL_GLOBAL;
         d->symbol = symbol_create(kind, d->type, d->name, false);
+        if (kind == SYMBOL_LOCAL) d->symbol->which = next_local++;
         scope_bind(d->name, d->symbol);
     }
     if (defines) {
         d->symbol->fn_defined = true;
     }
     if (d->code) {
+        next_local = get_num_params(d);   // locals go after the parameters
         // Prepare the scope with the function parameters
         scope_enter();
         type_resolve(d->type);
@@ -251,10 +256,21 @@ void decl_codegen(struct decl* d) {
                     "ret\n");
             break;
         case TYPE_STRING: {
+            // Handle a local string
+            if (d->symbol->kind == SYMBOL_LOCAL) {
+                if (d->value != NULL) {
+                    expr_codegen(d->value);
+                    fprintf(fp, "movq\t%s, %s\n", scratch_name(d->value->reg),
+                            symbol_codegen(d->symbol));
+                    scratch_free(d->value->reg);
+                }
+                break;
+            }
+            // Global string
             fprintf(fp, ".data\n");
             char* str_label = label_name(label_create());
             fprintf(fp, "%s: ", str_label);
-            fprintf(fp, ".string \"%s\"\n",  d->value ? d->value->string_literal : "");
+            fprintf(fp, ".string %s\n",  d->value ? d->value->string_literal : "\"\"");
             fprintf(fp, "%s: .quad %s\n", d->name, str_label);
             free(str_label);
             }
