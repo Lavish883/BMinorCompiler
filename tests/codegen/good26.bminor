@@ -7,7 +7,7 @@ foo: function integer (a: integer, b: integer) =
     return a + b;
 }
 test_unary_minus: integer = -6;
-test_unary_positive: integer = 8;
+test_unary_positive: integer = +8;
 test_boolean: boolean = true;
 test_boolean2: boolean = !(false);
 
