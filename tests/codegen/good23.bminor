@@ -1,0 +1,10 @@
+// tests aborting on index == length
+main: function integer () =
+{
+    a: array [3] integer;
+    i: integer;
+    for (i = 0; i <= #a; i++) {
+        print a[i], "\n";
+    }
+    return 0;
+}

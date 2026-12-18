@@ -15,4 +15,9 @@ extern FILE* fp; // Output file pointer for code generation
 
 void indent(int level);
 
+// System V ABI: register for the next argument of type t (NULL: on the stack).
+// counts: arguments so far ([0] integer-like, [1] doubles)
+struct type;
+const char* arg_register(struct type* t, int counts[2]);
+
 #endif

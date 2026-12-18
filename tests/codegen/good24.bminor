@@ -1,0 +1,9 @@
+// tests aborting on a negative index
+main: function integer () =
+{
+    a: array [3] integer = { 1, 2, 3 };
+    i: integer = - 1;
+    print a[0], "\n";
+    print a[i], "\n";
+    return 0;
+}

@@ -1,0 +1,48 @@
+// tests calls: call and division in arguments, 7 and 8 arguments (stack), void call in
+// a loop, nested locals, printf
+add: function integer (a: integer, b: integer) =
+{
+    return a + b;
+}
+digits: function integer (a: integer, b: integer, c: integer, d: integer) =
+{
+    return a * 1000 + b * 100 + c * 10 + d;
+}
+seven: function integer (a: integer, b: integer, c: integer, d: integer, e: integer, g: integer, h: integer) =
+{
+    return a + b + c + d + e + g + h;
+}
+eight: function integer (a: integer, b: integer, c: integer, d: integer, e: integer, g: integer, h: integer, i: integer) =
+{
+    return h * 10 + i;
+}
+dot: function void () =
+{
+    print ".";
+}
+locals: function integer (a: integer, b: integer) =
+{
+    x: integer = a;
+    y: integer = b;
+    {
+        z: integer = x * y;
+        return z + a;
+    }
+}
+printf: function integer (fmt: string, x: integer);
+main: function integer () =
+{
+    i: integer;
+    print add(1, add(2, 3)), "\n";
+    print digits(1, 2, 3, 8 / 2), "\n";
+    print seven(1, 2, 3, 4, 5, 6, 7), " ", eight(1, 2, 3, 4, 5, 6, 7, 8), "\n";
+    for (i = 0; i < 3; i++) {
+        dot();
+        print i;
+    }
+    print "\n";
+    print locals(3, 4), "\n";
+    one: integer = 1;
+    printf("%d\n", one);
+    return 0;
+}

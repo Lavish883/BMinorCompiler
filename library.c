@@ -26,6 +26,7 @@ x = integer_power(a,b);
 
 #include <stdio.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 void print_integer( long x )
 {
@@ -72,4 +73,17 @@ int string_compare(char* a, char* b)
     // Check if loop stopped because both strings hit a null terminator
     // or if there was a character mismatch
     return a[i] == b[i];
+}
+
+// called by generated code on an out-of-bounds array index
+void bminor_array_bounds_error(long index, long length)
+{
+	fflush(stdout);
+	fprintf(stderr, "Error: array index %ld is out of bounds (array length %ld)\n", index, length);
+	exit(1);
+}
+
+void print_double( double d )
+{
+	printf("%g",d);
 }

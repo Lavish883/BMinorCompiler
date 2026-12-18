@@ -27,7 +27,7 @@ int scratch_alloc() {
         }
     }
 
-    printf("Error: All scratch registers are taken\n");
+    fprintf(stderr, "Error: All scratch registers are taken\n");
     exit(-1);
 }
 

@@ -601,9 +601,59 @@ struct type* expr_typecheck(struct expr* e) {
     return result;
 }
 
+// address of array element e (EXPR_ARRAY_ACCESS) into e->reg. array (not carray) indexes
+// are checked against the length (unsigned compare, so negatives fail too); a bad index aborts
+static void array_address_codegen(struct expr* e) {
+    expr_codegen(e->left);
+    expr_codegen(e->right);
+    const char* base = scratch_name(e->left->reg);
+    const char* index = scratch_name(e->right->reg);
+    if (e->left->type->kind == TYPE_ARRAY) {
+        char* ok = label_name(label_create());
+        fprintf(fp, "cmpq -8(%s), %s\njb %s\nmovq %s, %%rdi\nmovq -8(%s), %%rsi\ncall bminor_array_bounds_error\n%s:\n",
+                base, index, ok, index, base, ok);
+        free(ok);
+    }
+    fprintf(fp, "leaq (%s,%s,8), %s\n", base, index, base);
+    scratch_free(e->right->reg);
+    e->reg = e->left->reg;
+}
+
+static bool is_double(struct expr* e) {
+    return e->type && e->type->kind == TYPE_DOUBLE;
+}
+
+// doubles live in scratch registers (IEEE 754 bits), moved to %xmm0/%xmm1 for
+// arithmetic and comparisons (returns false otherwise)
+static bool double_codegen(struct expr* e) {
+    static const char* ops[EXPR_GROUP + 1] = {
+        [EXPR_ADD] = "addsd %xmm1, %xmm0\nmovq %xmm0", [EXPR_SUB] = "subsd %xmm1, %xmm0\nmovq %xmm0",
+        [EXPR_MUL] = "mulsd %xmm1, %xmm0\nmovq %xmm0", [EXPR_DIV] = "divsd %xmm1, %xmm0\nmovq %xmm0",
+        // comparisons use above (a < b as b > a): NaN sets carry, zero and parity flags
+        // (so every NaN comparison except != is false)
+        [EXPR_LESS] = "ucomisd %xmm0, %xmm1\nseta %al\nmovzbq %al",
+        [EXPR_LESS_EQUAL] = "ucomisd %xmm0, %xmm1\nsetae %al\nmovzbq %al",
+        [EXPR_GREATER] = "ucomisd %xmm1, %xmm0\nseta %al\nmovzbq %al",
+        [EXPR_GREATER_EQUAL] = "ucomisd %xmm1, %xmm0\nsetae %al\nmovzbq %al",
+        [EXPR_EQUAL] = "ucomisd %xmm1, %xmm0\nsete %al\nsetnp %cl\nandb %cl, %al\nmovzbq %al",
+        [EXPR_NOT_EQUAL] = "ucomisd %xmm1, %xmm0\nsetne %al\nsetp %cl\norb %cl, %al\nmovzbq %al",
+    };
+    if (!ops[e->kind] || !is_double(e->left)) return false;
+    expr_codegen(e->left);
+    expr_codegen(e->right);
+    const char* r = scratch_name(e->left->reg);
+    fprintf(fp, "movq %s, %%xmm0\nmovq %s, %%xmm1\n%s, %s\n", r, scratch_name(e->right->reg), ops[e->kind], r);
+    scratch_free(e->right->reg);
+    e->reg = e->left->reg;
+    return true;
+}
+
 // Generates an expression and leaves its value in a scratch register
 void expr_codegen(struct expr* e) {
     if (!e) {
+        return;
+    }
+    if (double_codegen(e)) {
         return;
     }
     switch (e->kind) {
@@ -623,18 +673,26 @@ void expr_codegen(struct expr* e) {
             e->reg = e->left->reg;
             scratch_free(e->right->reg);
             break;
-        case EXPR_ASSIGN:
+        case EXPR_ASSIGN: {
+            struct expr* target = e->left;
+            while (target->kind == EXPR_GROUP) target = target->left;
+            if (target->kind == EXPR_ARRAY_ACCESS) array_address_codegen(target); // a[i] = value
             expr_codegen(e->right);
-            fprintf(fp, "movq %s, %s\n", scratch_name(e->right->reg), symbol_codegen(e->left->symbol));
+            if (target->kind == EXPR_ARRAY_ACCESS) {
+                fprintf(fp, "movq %s, (%s)\n", scratch_name(e->right->reg), scratch_name(target->reg));
+                scratch_free(target->reg);
+            } else {
+                fprintf(fp, "movq %s, %s\n", scratch_name(e->right->reg), symbol_codegen(target->symbol));
+            }
             e->reg = e->right->reg;
+            }
             break;
         case EXPR_MUL:
             expr_codegen(e->left);
             expr_codegen(e->right);
 
-            fprintf(fp, "movq %s, %%rax\n", scratch_name(e->left->reg));
-            fprintf(fp, "imulq %s\n",       scratch_name(e->right->reg));
-            fprintf(fp, "movq %%rax, %s\n", scratch_name(e->right->reg));
+            // two-operand imulq: right *= left (leaves %rax/%rdx alone)
+            fprintf(fp, "imulq %s, %s\n", scratch_name(e->left->reg), scratch_name(e->right->reg));
 
             e->reg = e->right->reg;
             scratch_free(e->left->reg);
@@ -654,33 +712,27 @@ void expr_codegen(struct expr* e) {
             scratch_free(e->left->reg);
             break;
         case EXPR_POWER: {
+            // result = 1 (or 1.0) times base, exponent times; x^0 == 1
             expr_codegen(e->left);
             expr_codegen(e->right);
-
-            int counter = scratch_alloc();
-            int multiplier = scratch_alloc();
-
-            fprintf(fp, "movq %s, %%rax\n", scratch_name(e->left->reg));
-            fprintf(fp, "movq %s, %s\n", scratch_name(e->right->reg), scratch_name(counter));
-            fprintf(fp, "movq %s, %s\n", scratch_name(e->left->reg), scratch_name(multiplier));
-
+            int result = scratch_alloc();
+            const char* base = scratch_name(e->left->reg);
+            const char* exponent = scratch_name(e->right->reg);
+            const char* res = scratch_name(result);
             char* loop = label_name(label_create());
             char* done = label_name(label_create());
 
-            fprintf(fp, "%s:\n", loop);
-            fprintf(fp, "cmpq $1, %s\n", scratch_name(counter));
-            fprintf(fp, "jle %s\n", done);
-            fprintf(fp, "imulq %s\n", scratch_name(multiplier));
-            fprintf(fp, "dec %s\n", scratch_name(counter));
-            fprintf(fp, "jmp %s\n", loop);
-            fprintf(fp, "%s:\n", done);
-            fprintf(fp, "movq %%rax, %s\n", scratch_name(e->right->reg));
+            fprintf(fp, is_double(e) ? "movabsq $0x3ff0000000000000, %s\n" : "movq $1, %s\n", res);
+            fprintf(fp, "%s:\ncmpq $0, %s\njle %s\n", loop, exponent, done);
+            if (is_double(e))
+                fprintf(fp, "movq %s, %%xmm0\nmovq %s, %%xmm1\nmulsd %%xmm1, %%xmm0\nmovq %%xmm0, %s\n", res, base, res);
+            else
+                fprintf(fp, "imulq %s, %s\n", base, res);
+            fprintf(fp, "decq %s\njmp %s\n%s:\n", exponent, loop, done);
 
-            e->reg = e->right->reg;
-            scratch_free(counter);
-            scratch_free(multiplier);
+            e->reg = result;
             scratch_free(e->left->reg);
-
+            scratch_free(e->right->reg);
             free(loop);
             free(done);
             }
@@ -689,18 +741,27 @@ void expr_codegen(struct expr* e) {
         case EXPR_NEGATIVE:
             expr_codegen(e->left);
             if(e->kind == EXPR_NEGATIVE)
-                fprintf(fp, "negq %s\n", scratch_name(e->left->reg));
+                fprintf(fp, is_double(e) ? "btcq $63, %s\n" : "negq %s\n", scratch_name(e->left->reg));
 
             e->reg = e->left->reg;
             break;
         case EXPR_POST_INC:
         case EXPR_POST_DEC: {
+            // value is the old one (load it, then update the variable or element in memory)
+            const char* op = e->kind == EXPR_POST_INC ? "incq" : "decq";
+            struct expr* target = e->left;
+            while (target->kind == EXPR_GROUP) target = target->left;
+            if (target->kind == EXPR_ARRAY_ACCESS) {
+                array_address_codegen(target);
+                e->reg = scratch_alloc();
+                fprintf(fp, "movq (%s), %s\n", scratch_name(target->reg), scratch_name(e->reg));
+                fprintf(fp, "%s (%s)\n", op, scratch_name(target->reg));
+                scratch_free(target->reg);
+                break;
+            }
             expr_codegen(e->left);
-
-            char* sym_code = symbol_codegen(e->left->symbol);
-            fprintf(fp, "%s %s\n", e->kind == EXPR_POST_INC ? "incq" : "decq", sym_code);
-            fprintf(fp, "movq %s, %s\n", sym_code, scratch_name(e->left->reg));
-
+            char* sym_code = symbol_codegen(target->symbol);
+            fprintf(fp, "%s %s\n", op, sym_code);
             free(sym_code);
             e->reg = e->left->reg;
             }
@@ -740,11 +801,13 @@ void expr_codegen(struct expr* e) {
             expr_codegen(e->left);
             expr_codegen(e->right);
 
-            if(e->type->kind == TYPE_STRING) {
+            if(e->left->type->kind == TYPE_STRING) {
+                 // string_compare returns 1 if equal (%r10/%r11 are caller-saved)
+                 fprintf(fp, "pushq %%r10\npushq %%r11\n");
                  fprintf(fp, "movq %s, %%rdi\n", scratch_name(e->left->reg));
                  fprintf(fp, "movq %s, %%rsi\n", scratch_name(e->right->reg));
                  fprintf(fp, "call string_compare\n");
-                 fprintf(fp, "cmpq $%d, %%rax\n", e->kind == EXPR_EQUAL ? 1 : 0);
+                 fprintf(fp, "popq %%r11\npopq %%r10\ncmpl $1, %%eax\n");
             } else {
                 fprintf(fp, "cmpq %s, %s\n", scratch_name(e->left->reg),
                                         scratch_name(e->right->reg));
@@ -766,50 +829,22 @@ void expr_codegen(struct expr* e) {
             free(done);
             }
             break;
-        case EXPR_AND: {
-            expr_codegen(e->left);
-            expr_codegen(e->right);
-
-            char* fail = label_name(label_create());
-            char* done = label_name(label_create());
-
-            fprintf(fp, "cmpq $1, %s\n", scratch_name(e->left->reg));
-            fprintf(fp, "jne %s\n", fail);
-            fprintf(fp, "cmpq $1, %s\n", scratch_name(e->right->reg));
-            fprintf(fp, "jne %s\n", fail);
-            fprintf(fp, "movq $1, %s\n", scratch_name(e->right->reg));
-            fprintf(fp, "jmp %s\n", done);
-            fprintf(fp, "%s:", fail);
-            fprintf(fp, "movq $0, %s\n", scratch_name(e->right->reg));
-            fprintf(fp, "%s:", done);
-
-            e->reg = e->right->reg;
-            scratch_free(e->left->reg);
-
-            free(fail);
-            free(done);
-            }
-            break;
+        case EXPR_AND:
         case EXPR_OR: {
-            expr_codegen(e->left);
-            expr_codegen(e->right);
-
-            char* success = label_name(label_create());
+            // short-circuit: skip the right side when the left decides (false && ..., true || ...)
             char* done = label_name(label_create());
+            const char* decided = e->kind == EXPR_AND ? "0" : "1";
 
-            fprintf(fp, "cmpq $1, %s\n", scratch_name(e->left->reg));
-            fprintf(fp, "je %s\n", success);
-            fprintf(fp, "cmpq $1, %s\n", scratch_name(e->right->reg));
-            fprintf(fp, "je %s\n", success);
-            fprintf(fp, "movq $0, %s\n", scratch_name(e->right->reg));
-            fprintf(fp, "jmp %s\n", done);
-            fprintf(fp, "%s:", success);
-            fprintf(fp, "movq $1, %s\n", scratch_name(e->right->reg));
-            fprintf(fp, "%s:", done);
+            expr_codegen(e->left);
+            const char* res = scratch_name(e->left->reg);
+            fprintf(fp, "cmpq $%s, %s\n", decided, res);
+            fprintf(fp, "je %s\n", done);
+            expr_codegen(e->right);
+            fprintf(fp, "movq %s, %s\n", scratch_name(e->right->reg), res);
+            scratch_free(e->right->reg);
+            fprintf(fp, "%s:\n", done);
 
-            e->reg = e->right->reg;
-            scratch_free(e->left->reg);
-            free(success);
+            e->reg = e->left->reg;
             free(done);
             }
             break;
@@ -832,54 +867,62 @@ void expr_codegen(struct expr* e) {
             free(done);
             }
             break;
-        case EXPR_CALL:
+        case EXPR_CALL: {
             // Save caller-saved registers
             fprintf(fp, "pushq %%r10\n");
             fprintf(fp, "pushq %%r11\n");
 
-            if(e->left->symbol) {
-                char* param_regs[] = {"%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9"};
-                int i = 0;
-                struct expr* temp = e->right; // args is e->right, e->left is the function name
-                while(temp && i < 6)
-                {
-                    expr_codegen(temp->left);
-                    fprintf(fp, "movq %s, %s\n", scratch_name(temp->left->reg), param_regs[i]);
-                    scratch_free(temp->left->reg);
-
-                    temp = temp->right;
-                    i++;
-                }
-
-                while(temp)
-                {
-                    fprintf(fp, "pushq %s\n", scratch_name(temp->left->reg));
-                    temp = temp->right;
-                }
+            // evaluate arg i into slot i*8(%rsp) before loading arg registers (so a later arg,
+            // e.g. a call or division, can't clobber an earlier one), then load registers and
+            // move stack args down in order (0(%rsp), 8(%rsp), ...). area: multiple of 16 (alignment)
+            int counts[2] = {0, 0}, area = 0, i = 0, stacked = 0;
+            for (struct expr* a = e->right; a; a = a->right) area += 8;
+            area = (area + 15) / 16 * 16;
+            if (area) fprintf(fp, "subq $%d, %%rsp\n", area);
+            for (struct expr* a = e->right; a; a = a->right, i++) {
+                expr_codegen(a->left);
+                fprintf(fp, "movq %s, %d(%%rsp)\n", scratch_name(a->left->reg), i * 8);
+                scratch_free(a->left->reg);
             }
-
+            i = 0;
+            for (struct expr* a = e->right; a; a = a->right, i++) {
+                const char* r = arg_register(a->left->type, counts);
+                if (r) fprintf(fp, "movq %d(%%rsp), %s\n", i * 8, r);
+                else fprintf(fp, "movq %d(%%rsp), %%rax\nmovq %%rax, %d(%%rsp)\n", i * 8, 8 * stacked++);
+            }
+            // variadic C functions (printf) read the vector register count from %al
+            fprintf(fp, "movl $%d, %%eax\n", counts[1] < 8 ? counts[1] : 8);
             fprintf(fp, "call %s\n", e->left->name);
+            if (area) fprintf(fp, "addq $%d, %%rsp\n", area);
 
             // Retrieve caller-saved registers
             fprintf(fp, "popq %%r11\n");
             fprintf(fp, "popq %%r10\n");
 
-            // If function has non void return type
-            if(e->left->symbol && e->left->symbol->type->subtype->kind != TYPE_VOID)
-            {
-                e->reg = scratch_alloc();
-                fprintf(fp, "movq %%rax, %s\n", scratch_name(e->reg));
+            // result: %xmm0 (doubles), %rax (others), none (-1, void)
+            struct type* ret = e->left->symbol->type->subtype;
+            e->reg = ret->kind == TYPE_VOID ? -1 : scratch_alloc();
+            if (e->reg >= 0)
+                fprintf(fp, "movq %s, %s\n", ret->kind == TYPE_DOUBLE ? "%xmm0" : "%rax", scratch_name(e->reg));
             }
-
             break;
         case EXPR_ARG:
             // TODO
             break;
         case EXPR_ARRAY_ACCESS:
+            // a[i]: load the element
+            array_address_codegen(e);
+            fprintf(fp, "movq (%s), %s\n", scratch_name(e->reg), scratch_name(e->reg));
+            break;
         case EXPR_HASH:
+            // #a: length (stored just before element 0)
+            expr_codegen(e->left);
+            fprintf(fp, "movq -8(%s), %s\n", scratch_name(e->left->reg), scratch_name(e->left->reg));
+            e->reg = e->left->reg;
+            break;
         case EXPR_ARRAY_INIT:
         case EXPR_ARRAY_ITEM:
-            // TODO
+            // handled by array_decl_codegen (only valid in array declarations)
             break;
         case EXPR_GROUP:
             expr_codegen(e->left);
@@ -907,8 +950,12 @@ void expr_codegen(struct expr* e) {
             free(str_ptr);
             }
             break;
-        case EXPR_DOUBLE_LITERAL:
-            // TODO
+        case EXPR_DOUBLE_LITERAL: {
+            // IEEE 754 bits (see double_codegen)
+            union { double d; long long i; } x = {.d = e->double_literal};
+            e->reg = scratch_alloc();
+            fprintf(fp, "movabsq $%lld, %s\n", x.i, scratch_name(e->reg));
+            }
             break;
     }
 }

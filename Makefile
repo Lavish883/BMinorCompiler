@@ -62,7 +62,7 @@ SOURCES = main.c decl.c expr.c stmt.c type.c param_list.c helpers.c symbol.c sta
 HEADERS = decl.h expr.h stmt.h type.h param_list.h helpers.h symbol.h stack.h hash_table.h scratch.h label.h cfold.h
 
 ZIPNAME = Group1_CC_A$(ASSIGN)
-zip: Makefile $(SOURCES) $(HEADERS) scanner.flex parser.bison tests README.md
+zip: Makefile $(SOURCES) $(HEADERS) library.c scanner.flex parser.bison tests README.md
 	rm -r $(ZIPNAME) $(ZIPNAME).zip || true
 	mkdir $(ZIPNAME)
 	cp -r $^ $(ZIPNAME)

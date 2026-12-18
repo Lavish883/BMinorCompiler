@@ -7,6 +7,7 @@
 #include "stmt.h"
 #include "scratch.h"
 #include "label.h"
+#include "cfold.h"
 
 struct decl* decl_create(char* name, struct type* type, struct expr* value, struct stmt* code, struct decl* next) {
     struct decl* d = malloc(sizeof(struct decl));
@@ -71,6 +72,11 @@ void decl_resolve(struct decl* d) {
         symbol_t kind = scope_level() > 1 ? SYMBOL_LOCAL : SYMBOL_GLOBAL;
         d->symbol = symbol_create(kind, d->type, d->name, false);
         if (kind == SYMBOL_LOCAL) d->symbol->which = next_local++;
+        if (kind == SYMBOL_LOCAL && (d->type->kind == TYPE_ARRAY || d->type->kind == TYPE_CARRAY)) {
+            // array: [length][elements] take the slots after its pointer ([] arrays: initializer size)
+            next_local += d->type->array_size + 1;
+            for (struct expr* i = d->type->size_defined || !d->value ? NULL : d->value->next; i; i = i->next) next_local++;
+        }
         scope_bind(d->name, d->symbol);
     }
     if (defines) {
@@ -83,6 +89,7 @@ void decl_resolve(struct decl* d) {
         type_resolve(d->type);
         stmt_resolve(d->code->body);
         scope_exit();
+        d->symbol->which = next_local;    // frame size in slots (read by decl_codegen)
     }
     decl_resolve(d->next);
 }
@@ -171,22 +178,56 @@ int get_num_params(struct decl* d) {
     return count;
 }
 
-int get_num_local_variables(struct stmt* s) {
-    int count = 0;
-    while (s != NULL) {
-        if (s->kind == STMT_DECL) {
-            count++;
-        }
-        count += get_num_local_variables(s->body);
-        count += get_num_local_variables(s->else_body);
-        s = s->next;
+// write constant initializer v (folded first: -5, (2*3), ...) as one .quad
+// (a number, double bits, or the address of a string literal in .rodata)
+static void data_value(struct decl* d, struct expr* v) {
+    while (expr_cfold(v)) {}
+    union { double d; long long i; } x = {.i = v ? v->literal_value : 0};
+    if (!v || v->kind == EXPR_INTEGER_LITERAL || v->kind == EXPR_BOOLEAN_LITERAL || v->kind == EXPR_CHAR_LITERAL) {
+        // number (or 0): x.i already set
+    } else if (v->kind == EXPR_DOUBLE_LITERAL) {
+        x.d = v->double_literal;
+    } else if (v->kind == EXPR_NEGATIVE && v->left->kind == EXPR_DOUBLE_LITERAL) {
+        x.d = -v->left->double_literal;   // cfold keeps negative doubles as -(literal)
+    } else if (v->kind == EXPR_STRING_LITERAL) {
+        char* str = label_name(label_create());
+        fprintf(fp, ".section .rodata\n%s: .string %s\n.data\n.quad %s\n", str, v->string_literal, str);
+        free(str);
+        return;
+    } else {
+        fprintf(stderr, "Error: global %s must have a constant initializer\n", d->name);
+        exit(1);
     }
-    return count;
+    fprintf(fp, ".quad %lld\n", x.i);
 }
 
-const char* arg_registers[] = {
-    "%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9"
-};
+// layout: [length][element 0][element 1]... (value: pointer to element 0,
+// so #a is -8(ptr) and a[i] is 8*i(ptr))
+static void array_decl_codegen(struct decl* d) {
+    long long n = d->type->array_size;
+    if (d->type->subtype->kind == TYPE_ARRAY || d->type->subtype->kind == TYPE_CARRAY) {
+        fprintf(stderr, "Error: %s: arrays of arrays are not supported by code generation\n", d->name);
+        exit(1);
+    }
+    struct expr* item = d->value ? d->value->next : NULL;
+    if (d->symbol->kind == SYMBOL_GLOBAL) {
+        char* data = label_name(label_create());
+        fprintf(fp, ".data\n.quad %lld\n%s:\n", n, data);
+        for (long long i = 0; i < n; i++, item = item ? item->next : NULL) data_value(d, item ? item->left : NULL);
+        fprintf(fp, "%s: .quad %s\n", d->name, data);
+        free(data);
+        return;
+    }
+    // local: n + 1 slots after the pointer's slot (reserved by decl_resolve)
+    int base = (d->symbol->which + (int)n + 1) * 8;   // element 0 at -base(%rbp)
+    fprintf(fp, "movq $%lld, -%d(%%rbp)\n", n, base + 8);
+    for (long long i = 0; i < n; i++, item = item ? item->next : NULL) {
+        expr_codegen(item ? item->left : NULL);
+        fprintf(fp, "movq %s, -%d(%%rbp)\n", item ? scratch_name(item->left->reg) : "$0", base - (int)i * 8);
+        if (item) scratch_free(item->left->reg);
+    }
+    fprintf(fp, "leaq -%d(%%rbp), %%rax\nmovq %%rax, %s\n", base, symbol_codegen(d->symbol));
+}
 
 // Generates a global variable, a local variable or a function
 void decl_codegen(struct decl* d) {
@@ -196,6 +237,7 @@ void decl_codegen(struct decl* d) {
         case TYPE_INTEGER:
         case TYPE_BOOLEAN:
         case TYPE_CHARACTER:
+        case TYPE_DOUBLE:
             // If it's a local integer with an initializer...
             if (d->symbol->kind == SYMBOL_LOCAL && d->value != NULL) {
                 expr_codegen(d->value);
@@ -205,14 +247,8 @@ void decl_codegen(struct decl* d) {
             }
             // If it's a global integer...
             if (d->symbol->kind == SYMBOL_GLOBAL) {
-                fprintf(fp, ".data\n%s:\t.quad ", d->name);
-                // TODO: values that are not a literal, like -5
-                if (d->value) {
-                    fprintf(fp, "%lld", d->value->literal_value);
-                } else {
-                    fprintf(fp, "0");
-                }
-                fprintf(fp, "\n");
+                fprintf(fp, ".data\n%s:\t", d->name);
+                data_value(d, d->value);
             }
             break;
         // Declaring a function...
@@ -225,16 +261,23 @@ void decl_codegen(struct decl* d) {
             fprintf(fp, ".global " FUNCTION_PREFIX "%s\n", d->name);
             fprintf(fp, FUNCTION_PREFIX "%s: \n", d->name);
             int num_of_params = get_num_params(d);
-            int num_of_locals = get_num_local_variables(d->code);
+            int slots = d->symbol->which;    // params, locals, local arrays (set by decl_resolve)
             fprintf(fp,
                     "pushq %%rbp\n"
                     "movq  %%rsp, %%rbp\n"
                     );
 
-            for (int i = 0; i < num_of_params; i++) {
-                fprintf(fp, "pushq %s\n", arg_registers[i]);
+            // param i lives at -(i+1)*8(%rbp) (stack-passed params: 16(%rbp), 24(%rbp), ...)
+            int counts[2] = {0, 0}, nstack = 0;
+            for (struct param_list* p = d->type->params; p; p = p->next) {
+                const char* r = arg_register(p->type, counts);
+                if (!r) fprintf(fp, "pushq %d(%%rbp)\n", 16 + 8 * nstack++);
+                else if (r[1] == 'x') fprintf(fp, "movq %s, %%rax\npushq %%rax\n", r);
+                else fprintf(fp, "pushq %s\n", r);
             }
-            fprintf(fp, "subq $%d, %%rsp\n", num_of_locals * 8);
+            // pad so the slots and the 5 pushes below keep %rsp 16-byte aligned at calls
+            // (aligned after pushq %rbp; System V ABI)
+            fprintf(fp, "subq $%d, %%rsp\n", (slots - num_of_params) * 8 + (slots + 5) % 2 * 8);
 
             fprintf(fp,
                     "pushq %%rbx\n"
@@ -275,13 +318,9 @@ void decl_codegen(struct decl* d) {
             free(str_label);
             }
             break;
-        case TYPE_DOUBLE:
-            // TODO
-            break;
         case TYPE_ARRAY:
         case TYPE_CARRAY:
-            fprintf(fp, ".data\n");
-            expr_codegen(d->value);
+            array_decl_codegen(d);
             break;
         case TYPE_VOID:
         case TYPE_AUTO:

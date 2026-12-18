@@ -305,40 +305,42 @@ void stmt_codegen(struct stmt* s, struct decl* d) {
             break;
         }
         case STMT_RETURN:
-            expr_codegen(s->expr);
-            fprintf(fp, "movq %s, %%rax\n", scratch_name(s->expr->reg));
+            if (s->expr) { // not a bare return (doubles return in %xmm0)
+                expr_codegen(s->expr);
+                fprintf(fp, "movq %s, %s\n", scratch_name(s->expr->reg),
+                        s->expr->type->kind == TYPE_DOUBLE ? "%xmm0" : "%rax");
+                scratch_free(s->expr->reg);
+            }
             fprintf(fp, "jmp .%s_epilogue\n", d->name);
-            scratch_free(s->expr->reg);
             break;
         case STMT_FOR: {
             char* top_label = label_name(label_create());
             char* done_label = label_name(label_create());
 
-            if(s->init_expr)
+            // free each register after its last use (so nested loops don't run out)
+            if(s->init_expr) {
                 expr_codegen(s->init_expr);
+                scratch_free(s->init_expr->reg);
+            }
 
             fprintf(fp, "%s:\n", top_label);
             if(s->expr)
             {
                 expr_codegen(s->expr);
                 fprintf(fp, "cmpq $0, %s\n", scratch_name(s->expr->reg));
+                scratch_free(s->expr->reg);
                 fprintf(fp, "je %s\n", done_label);
             }
 
             stmt_codegen(s->body, d);
 
-            if(s->next_expr)
+            if(s->next_expr) {
                 expr_codegen(s->next_expr);
+                scratch_free(s->next_expr->reg);
+            }
 
             fprintf(fp, "jmp %s\n", top_label);
             fprintf(fp, "%s:\n", done_label);
-
-            if(s->init_expr)
-                scratch_free(s->init_expr->reg);
-            if(s->expr)
-                scratch_free(s->expr->reg);
-            if(s->next_expr)
-                scratch_free(s->next_expr->reg);
 
             free(top_label);
             free(done_label);
@@ -373,6 +375,10 @@ void stmt_codegen(struct stmt* s, struct decl* d) {
                         case TYPE_STRING:
                             fprintf(fp, "movq %s, %%rdi\n", scratch_name(e->reg));
                             fprintf(fp, "call print_string\n");
+                            break;
+                        case TYPE_DOUBLE:
+                            fprintf(fp, "movq %s, %%xmm0\n", scratch_name(e->reg));
+                            fprintf(fp, "call print_double\n");
                             break;
                         default:
                             fprintf(fp, "Error: Non printable type passed to print");
