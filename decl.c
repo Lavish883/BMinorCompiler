@@ -54,7 +54,7 @@ void decl_print(struct decl* d, int indent) {
 }
 
 int get_num_params(struct decl* d);
-static int next_local = 0;   // stack slot for the next local in the function being resolved
+static int next_local = 0; // stack slot for the next local in the function being resolved
 
 void decl_resolve(struct decl* d) {
     if (!d) return;
@@ -77,7 +77,7 @@ void decl_resolve(struct decl* d) {
         d->symbol->fn_defined = true;
     }
     if (d->code) {
-        next_local = get_num_params(d);   // locals go after the parameters
+        next_local = get_num_params(d); // locals go after the parameters
         // Prepare the scope with the function parameters
         scope_enter();
         type_resolve(d->type);
@@ -185,8 +185,7 @@ int get_num_local_variables(struct stmt* s) {
 }
 
 const char* arg_registers[] = {
-    "%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9"
-};
+    "%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9"};
 
 // Generates a global variable, a local variable or a function
 void decl_codegen(struct decl* d) {
@@ -207,6 +206,13 @@ void decl_codegen(struct decl* d) {
             if (d->symbol->kind == SYMBOL_GLOBAL) {
                 fprintf(fp, ".data\n%s:\t.quad ", d->name);
                 // TODO: values that are not a literal, like -5
+                // possible values here:
+                // 1. constant initializer: x = 5 + 3;
+                // 2. function declaration: foo: function void ( i: int );
+                // 3. function definitions:
+                //    bar: function void ( i: int ) {
+                //      print i;
+                //    }
                 if (d->value) {
                     fprintf(fp, "%lld", d->value->literal_value);
                 } else {
@@ -228,8 +234,7 @@ void decl_codegen(struct decl* d) {
             int num_of_locals = get_num_local_variables(d->code);
             fprintf(fp,
                     "pushq %%rbp\n"
-                    "movq  %%rsp, %%rbp\n"
-                    );
+                    "movq  %%rsp, %%rbp\n");
 
             for (int i = 0; i < num_of_params; i++) {
                 fprintf(fp, "pushq %s\n", arg_registers[i]);
@@ -270,11 +275,10 @@ void decl_codegen(struct decl* d) {
             fprintf(fp, ".data\n");
             char* str_label = label_name(label_create());
             fprintf(fp, "%s: ", str_label);
-            fprintf(fp, ".string %s\n",  d->value ? d->value->string_literal : "\"\"");
+            fprintf(fp, ".string %s\n", d->value ? d->value->string_literal : "\"\"");
             fprintf(fp, "%s: .quad %s\n", d->name, str_label);
             free(str_label);
-            }
-            break;
+        } break;
         case TYPE_DOUBLE:
             // TODO
             break;
