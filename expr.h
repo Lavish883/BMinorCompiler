@@ -9,6 +9,7 @@ typedef enum {
     EXPR_ASSIGN,
     EXPR_OR,
     EXPR_AND,
+    // keep EXPR_LESS..EXPR_NOT_EQUAL consecutive and in this order (for a funny trick in cfold.c)
     EXPR_LESS,
     EXPR_LESS_EQUAL,
     EXPR_GREATER,

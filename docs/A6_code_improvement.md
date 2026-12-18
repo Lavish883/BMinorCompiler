@@ -26,6 +26,7 @@ make opt_report                                  # instructions generated with a
 operators whose operands are all literals become a literal:
 
 - integers: `2 * 3 + 14` -> `20`, `(10 - 4) / 2` -> `3`, `-(3 + 4)` -> `-7`, `7 % 3` -> `1`
+- comparisons (integers, chars, booleans, doubles): `1 < 2` -> `true`, `'a' == 'b'` -> `false`
 - a literal left side decides `&&` and `||`: `true && b` -> `b`, `false && g()` -> `false` (without calling `g`)
 - parentheses around a literal or a name: `(5)` -> `5`, `(x)` -> `x`
 
@@ -33,6 +34,7 @@ the result must match what the program would compute at run time:
 
 - integers wrap like the hardware (arithmetic on unsigned 64-bit values)
 - division and modulo are not folded when they would trap (`1 / 0`, `LLONG_MIN / -1`)
+- comparisons with NaN are not folded
 - global initializers are always folded (even without `-O`), so `g: integer = -5;` can go straight into `.data`
 
 ## double negation

@@ -1,5 +1,5 @@
 // tests constant folding: integers and parentheses (wrapping; no fold for 1 / 0,
-// LLONG_MIN / -1), && and || with a literal left side
+// LLONG_MIN / -1), && and || with a literal left side, comparisons (no fold with NaN)
 never: function integer () =
 {
     return 1 / 0 + (- 9223372036854775807 - 1) / - 1;
@@ -10,5 +10,6 @@ main: function integer () =
     x: integer = 4;
     print (x), " ", ('c'), " ", ("s"), " ", (true), " ", (2.5), "\n";
     print true && !false, " ", false || !true, "\n";
+    print 1 < 2, " ", 3 <= 2, " ", 'a' == 'a', " ", 'a' == 'b', " ", true != false, " ", 0.0 / 0.0 < 1.0, "\n";
     return 0;
 }

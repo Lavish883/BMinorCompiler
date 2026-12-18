@@ -1,6 +1,7 @@
 // -O (a6): ast rewrites, repeated until nothing changes (see docs/A6_code_improvement.md).
 // only literal kinds are checked (not types), because --print -O runs without the typechecker
 #include <limits.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -67,6 +68,9 @@ static bool cfold_node(struct expr* e) {
     unsigned long long b = right;
     struct expr* l = e->left;
     struct expr* r = e->right;
+    bool doubles = is_kind(l, EXPR_DOUBLE_LITERAL) && is_kind(r, EXPR_DOUBLE_LITERAL);
+    double x = doubles ? l->double_literal : 0;
+    double y = doubles ? r->double_literal : 0;
 
     switch (e->kind) {
         case EXPR_ADD:
@@ -97,23 +101,23 @@ static bool cfold_node(struct expr* e) {
             // (literal), (name), ((x)) (other groups keep their parentheses)
             return l && ((!l->left && !l->right) || l->kind == EXPR_GROUP) && become(e, l);
         case EXPR_LESS:
-            // TODO: 1 < 2
-            return false;
         case EXPR_LESS_EQUAL:
-            // TODO: 1 <= 2
-            return false;
         case EXPR_GREATER:
-            // TODO: 1 > 2
-            return false;
         case EXPR_GREATER_EQUAL:
-            // TODO: 1 >= 2
-            return false;
         case EXPR_EQUAL:
-            // TODO: 1 == 2, also for booleans and characters
-            return false;
-        case EXPR_NOT_EQUAL:
-            // TODO: 1 != 2, also for booleans and characters
-            return false;
+        case EXPR_NOT_EQUAL: {
+            // two literals of the same kind (not NaN): c is -1, 0 or 1
+            int c;
+            if (doubles && !isnan(x) && !isnan(y)) {
+                c = (x > y) - (x < y);
+            } else if (l && r && l->kind == r->kind && (is_left || is_kind(l, EXPR_CHAR_LITERAL) || is_kind(l, EXPR_BOOLEAN_LITERAL))) {
+                c = (l->literal_value > r->literal_value) - (l->literal_value < r->literal_value);
+            } else {
+                return false;
+            }
+            bool results[] = {c < 0, c <= 0, c > 0, c >= 0, c == 0, c != 0};   // in expr_t order
+            return to_literal(e, EXPR_BOOLEAN_LITERAL, results[e->kind - EXPR_LESS]);
+        }
         case EXPR_AND:
         case EXPR_OR: {
             bool v = e->kind == EXPR_OR;   // deciding value (false && x, true || x)
