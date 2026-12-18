@@ -22,6 +22,17 @@ static bool can_divide(long long left, long long right) {
     return right != 0 && !(left == LLONG_MIN && right == -1);
 }
 
+static bool is_kind(struct expr* e, expr_t kind) {
+    return e != NULL && e->kind == kind;
+}
+
+// turns e into a literal of the given kind (keeps e's type)
+static bool to_literal(struct expr* e, expr_t kind, long long value) {
+    to_integer(e, value);
+    e->kind = kind;
+    return true;
+}
+
 // Simplifies e. Its operands are already simplified.
 static bool cfold_node(struct expr* e) {
     bool is_left = is_integer(e->left);
@@ -57,8 +68,9 @@ static bool cfold_node(struct expr* e) {
             // TODO: -(-x)
             return is_left && to_integer(e, -a);
         case EXPR_GROUP:
-            // TODO: the other literals
-            return is_left && to_integer(e, left);
+            // (literal) -> literal (integers, booleans, chars; TODO: doubles, strings)
+            if (!is_left && !is_kind(e->left, EXPR_BOOLEAN_LITERAL) && !is_kind(e->left, EXPR_CHAR_LITERAL)) return false;
+            return to_literal(e, e->left->kind, e->left->literal_value);
         case EXPR_LESS:
             // TODO: 1 < 2
             return false;
@@ -84,8 +96,8 @@ static bool cfold_node(struct expr* e) {
             // TODO: true || x, false || x
             return false;
         case EXPR_NOT:
-            // TODO: !true, !(!x)
-            return false;
+            // !true -> false, !false -> true (TODO: !(!x))
+            return is_kind(e->left, EXPR_BOOLEAN_LITERAL) && to_literal(e, EXPR_BOOLEAN_LITERAL, !e->left->literal_value);
         // Nothing to simplify
         case EXPR_ASSIGN:
         case EXPR_POST_INC:
