@@ -653,33 +653,24 @@ void expr_codegen(struct expr* e) {
             scratch_free(e->left->reg);
             break;
         case EXPR_POWER: {
+            // result = 1 times base, exponent times; x^0 == 1
             expr_codegen(e->left);
             expr_codegen(e->right);
-
-            int counter = scratch_alloc();
-            int multiplier = scratch_alloc();
-
-            fprintf(fp, "movq %s, %%rax\n", scratch_name(e->left->reg));
-            fprintf(fp, "movq %s, %s\n", scratch_name(e->right->reg), scratch_name(counter));
-            fprintf(fp, "movq %s, %s\n", scratch_name(e->left->reg), scratch_name(multiplier));
-
+            int result = scratch_alloc();
+            const char* base = scratch_name(e->left->reg);
+            const char* exponent = scratch_name(e->right->reg);
+            const char* res = scratch_name(result);
             char* loop = label_name(label_create());
             char* done = label_name(label_create());
 
-            fprintf(fp, "%s:\n", loop);
-            fprintf(fp, "cmpq $1, %s\n", scratch_name(counter));
-            fprintf(fp, "jle %s\n", done);
-            fprintf(fp, "imulq %s\n", scratch_name(multiplier));
-            fprintf(fp, "dec %s\n", scratch_name(counter));
-            fprintf(fp, "jmp %s\n", loop);
-            fprintf(fp, "%s:\n", done);
-            fprintf(fp, "movq %%rax, %s\n", scratch_name(e->right->reg));
+            fprintf(fp, "movq $1, %s\n", res);
+            fprintf(fp, "%s:\ncmpq $0, %s\njle %s\n", loop, exponent, done);
+            fprintf(fp, "imulq %s, %s\n", base, res);
+            fprintf(fp, "decq %s\njmp %s\n%s:\n", exponent, loop, done);
 
-            e->reg = e->right->reg;
-            scratch_free(counter);
-            scratch_free(multiplier);
+            e->reg = result;
             scratch_free(e->left->reg);
-
+            scratch_free(e->right->reg);
             free(loop);
             free(done);
             }
