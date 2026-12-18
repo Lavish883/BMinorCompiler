@@ -685,12 +685,10 @@ void expr_codegen(struct expr* e) {
             break;
         case EXPR_POST_INC:
         case EXPR_POST_DEC: {
+            // value is the old one (load it, then update the variable in memory)
             expr_codegen(e->left);
-
             char* sym_code = symbol_codegen(e->left->symbol);
             fprintf(fp, "%s %s\n", e->kind == EXPR_POST_INC ? "incq" : "decq", sym_code);
-            fprintf(fp, "movq %s, %s\n", sym_code, scratch_name(e->left->reg));
-
             free(sym_code);
             e->reg = e->left->reg;
             }

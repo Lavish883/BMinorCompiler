@@ -1,5 +1,5 @@
 // tests fixes: bare return, register reuse in nested loops, integer ops (*, % and / with
-// negatives, booleans, chained assignment), x ^ 0
+// negatives, booleans, chained assignment), x ^ 0, x++ (old value)
 say: function void () =
 {
     print "in say\n";
@@ -29,5 +29,7 @@ main: function integer () =
     print p, q, "\n";
     x: integer = 2;
     print x ^ 0, " ", x ^ 1, " ", x ^ 10, "\n";
+    y: integer = x++;
+    print y, x, "\n";
     return 0;
 }
