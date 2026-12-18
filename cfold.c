@@ -1,6 +1,9 @@
+// -O (a6): ast rewrites, repeated until nothing changes (see docs/A6_code_improvement.md).
+// only literal kinds are checked (not types), because --print -O runs without the typechecker
 #include <limits.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include "cfold.h"
 
 static bool is_integer(struct expr* e) {
@@ -33,6 +36,17 @@ static bool to_literal(struct expr* e, expr_t kind, long long value) {
     return true;
 }
 
+// e is replaced by its operand child (the other operand is deleted; e's list next is kept)
+static bool become(struct expr* e, struct expr* child) {
+    struct expr* next = e->next;
+    expr_delete(child == e->left ? e->right : e->left);
+    type_delete(e->type);
+    *e = *child;
+    e->next = next;
+    free(child);
+    return true;
+}
+
 // Simplifies e. Its operands are already simplified.
 static bool cfold_node(struct expr* e) {
     bool is_left = is_integer(e->left);
@@ -41,6 +55,7 @@ static bool cfold_node(struct expr* e) {
     long long right = are_both ? e->right->literal_value : 0;
     unsigned long long a = left;
     unsigned long long b = right;
+    struct expr* l = e->left;
 
     switch (e->kind) {
         case EXPR_ADD:
@@ -68,9 +83,8 @@ static bool cfold_node(struct expr* e) {
             // TODO: -(-x)
             return is_left && to_integer(e, -a);
         case EXPR_GROUP:
-            // (literal) -> literal (integers, booleans, chars; TODO: doubles, strings)
-            if (!is_left && !is_kind(e->left, EXPR_BOOLEAN_LITERAL) && !is_kind(e->left, EXPR_CHAR_LITERAL)) return false;
-            return to_literal(e, e->left->kind, e->left->literal_value);
+            // (literal), (name), ((x)) (other groups keep their parentheses)
+            return l && ((!l->left && !l->right) || l->kind == EXPR_GROUP) && become(e, l);
         case EXPR_LESS:
             // TODO: 1 < 2
             return false;

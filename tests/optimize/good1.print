@@ -1,0 +1,11 @@
+never: function integer () =
+{
+    return 1 / 0 + -9223372036854775808 / -1;
+}
+main: function integer () =
+{
+    print 20, " ", 3, " ", 24, " ", -7, " ", 1, " ", 2, " ", -9223372036854775808, "\n";
+    x: integer = 4;
+    print x, " ", 'c', " ", "s", " ", true, " ", 2.5, "\n";
+    return 0;
+}

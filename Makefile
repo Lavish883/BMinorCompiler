@@ -49,6 +49,17 @@ test_run: $(ARTIFACT) FORCE_PHONY
 	@ find tests -type f \( -name '*.out' \) -delete
 	@ sh tests/run_codegen_tests.sh tests/codegen false ./$(ARTIFACT) library.c
 
+### same as test_run, but with -O (tests/codegen), and tests/optimize without and with -O
+test_opt: $(ARTIFACT) FORCE_PHONY
+	@ find tests -type f \( -name '*.out' \) -delete
+	@ BMINOR_FLAGS=-O sh tests/run_codegen_tests.sh tests/codegen false ./$(ARTIFACT) library.c
+	@ sh tests/run_codegen_tests.sh tests/optimize false ./$(ARTIFACT) library.c
+	@ BMINOR_FLAGS=-O sh tests/run_codegen_tests.sh tests/optimize false ./$(ARTIFACT) library.c
+
+### instructions generated without and with -O, per test program
+opt_report: $(ARTIFACT) FORCE_PHONY
+	@ sh tests/opt_report.sh ./$(ARTIFACT) tests/optimize tests/codegen
+
 clean: FORCE_PHONY
 	find . -type f \( -name '*.out.*' -o -name '*.out' -o -name '*.o' -o -name '$(ARTIFACT)' \) -delete -print
 	rm -r $(ZIPNAME) $(ZIPNAME).zip || true
