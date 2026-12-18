@@ -289,6 +289,8 @@ void decl_codegen(struct decl* d) {
                     "pushq %%r15\n");
 
             stmt_codegen(d->code, d);
+            // a function without return returns 0
+            fprintf(fp, "movq $0, %%rax\n");
             fprintf(fp, ".%s_epilogue: \n", d->name);
             fprintf(fp,
                     "popq %%r15\n"
