@@ -113,16 +113,17 @@ Once a condition is a literal, code that can never run is removed:
 	\item \verb|if (true) A else B| $\to$ \verb|A|, \verb|if (false) A else B| $\to$ \verb|B|, \verb|if (false) A| $\to$ nothing
 	\item \verb|for (init; false; next) body| $\to$ \verb|init| (\verb|body| and \verb|next| never run); without \verb|init|, nothing
 	\item \verb|for (init; true; next) body| $\to$ \verb|for (init;; next) body|
-	\item Conditions that become literals only after folding go too: \verb|if (1 < 2)|,
-	      \verb|if (false && f())|
 \end{itemize}
 
 \section*{Tests}
 
 \begin{itemize}
-	\item \verb|make test_opt| runs every \verb|tests/codegen| program with \verb|-O| against the same \verb|.expected| as without \verb|-O|
-	\item Each \verb|tests/optimize| program must print its \verb|.expected| without and
-	      with \verb|-O|, and \verb|--print -O| must print exactly its \verb|.print|
+    \item \verb|.expected| specifies the expected runtime output
+          and exit code, allowing tests to verify that optimization
+          preserves program behavior.
+    \item \verb|.print| specifies the expected AST representation
+          produced by \verb|--print -O|, allowing tests to verify
+          that the intended optimization rewrites are performed.
 \end{itemize}
 
 \end{document}
