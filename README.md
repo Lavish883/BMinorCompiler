@@ -53,7 +53,6 @@ Target: x86-64 Linux, System V ABI (e.g. the cs lab servers). Link with `-no-pie
 
 ```sh
 ./bminor --codegen program.bminor program.s -O   # optimized assembly
-./bminor --print program.bminor -O               # the program after -O (shows every rewrite)
 ```
 
 `-O`, anywhere on the command line, rewrites the ast before codegen; `main.c` repeats the passes until nothing changes:
