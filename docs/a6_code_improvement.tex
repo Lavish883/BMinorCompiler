@@ -54,12 +54,20 @@ The code generator is unchanged; it simply receives a smaller tree.
 # Generate optimized assembly
 ./bminor --codegen program.bminor program.s -O
 
-# Run the tests with -O: the same output and exit code as without -O,
-# and --print -O must match each .print file (the expected rewrites)
+# Compile, link, and execute the B-minor test programs.
+# Compare their printed output and exit codes against the
+# corresponding .expected files (.expected files have print output and exit code expectation) to verify that optimization
+# does not change program behavior.
+#
+# Compare the program representation produced by --print -O
+# against the corresponding .print files to verify that
+# the expected optimization transformed the AST.
 make test_opt
 
-# Count the assembly instructions without and with -O
+# Compare how many assembly instructions were eliminated for the test programs
+# compiled without and with -O
 make opt_report
+
 \end{lstlisting}
 
 \section*{Passes}
@@ -86,7 +94,7 @@ Operators whose operands are all literals become a literal:
 The result must match what the program would compute at run time:
 
 \begin{itemize}
-	\item Integers wrap like the hardware (arithmetic on unsigned 64-bit values):
+	\item Integers wrap like the hardware (arithmetic on unsigned 64-bit values):\\
 	      \verb|9223372036854775807 + 1| $\to$ \verb|-9223372036854775808|
 	\item Division and modulo are not folded when they would trap (\verb|1 / 0|,
 	      \verb|LLONG_MIN / -1|)
