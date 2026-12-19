@@ -36,7 +36,17 @@
 
 \section*{Summary}
 
-\verb|-O| rewrites the AST before codegen (after typechecking) or before \verb|--print| (without typechecking). The rewrites live in \verb|cfold.c| (constant folding, algebraic identities, double negation) and \verb|dead_branch_elim.c|; \verb|main.c| repeats both passes until neither changes anything. Codegen is unchanged.
+\verb|-O| rewrites the AST after typechecking, before code generation. The rewrites live in \verb|cfold.c| (constant folding, algebraic identities, double negation) and \verb|dead_branch_elim.c|; \verb|main.c| repeats both passes until neither changes anything. Codegen is unchanged.
+
+\section*{Implementation}
+
+The optimizations work on the AST, between typechecking and code generation.
+\verb|optimize()| in \verb|main.c| runs two passes in a loop until neither changes anything; each pass walks the tree recursively and returns whether it changed something.
+Constant folding (\verb|cfold.c|) visits the children of a node before the node itself, so a chain like \verb|-(3 + 4)| folds in a single walk.
+A node is rewritten in place: it becomes a literal (its operands are freed), or it is replaced by one of its operands, as in \verb|x + 0| $\to$ \verb|x|.
+Integer arithmetic is done on unsigned 64-bit values so that it wraps like the hardware, and a division that would trap or produce NaN is not folded.
+Dead branch elimination (\verb|dead_branch_elim.c|) walks the statements: an \verb|if| whose condition is a boolean literal is replaced by the branch that runs (or by an empty block), and a \verb|for| with a literal condition loses the condition (\verb|true|) or becomes its init (\verb|false|).
+The code generator is unchanged; it simply receives a smaller tree.
 
 \section*{Usage}
 
@@ -44,21 +54,11 @@
 # Generate optimized assembly
 ./bminor --codegen program.bminor program.s -O
 
-# Print the optimized AST
-./bminor --print program.bminor -O
-
-# Compile, link, and execute the B-minor test programs.
-# Compare their printed output and exit codes against the
-# corresponding .expected files (.expected files have print output and exit code expectation) to verify that optimization
-# does not change program behavior.
-#
-# Compare the program representation produced by --print -O
-# against the corresponding .print files to verify that
-# the expected optimization transformed the AST.
+# Run the tests with -O: the same output and exit code as without -O,
+# and --print -O must match each .print file (the expected rewrites)
 make test_opt
 
-# Compare how many assembly instructions were eliminated for the test programs
-# compiled without and with -O
+# Count the assembly instructions without and with -O
 make opt_report
 \end{lstlisting}
 
