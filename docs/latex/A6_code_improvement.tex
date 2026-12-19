@@ -1,0 +1,298 @@
+% Assignment 6 report (same content as docs/A6_code_improvement.md).
+% Compile with LuaLaTeX: latexmk -lualatex A6_code_improvement.tex
+\documentclass[11pt,letterpaper]{article}
+
+% ---------- Report details: edit here only ----------
+\newcommand{\reporttitle}{Code Improvement in the B-Minor Compiler}
+\newcommand{\shorttitle}{Code Improvement in the B-Minor Compiler}  % running head
+\newcommand{\authors}{\mbox{Hriddhiman Sardar}, \mbox{Adriano Marcelo Vilarga Corbelino II}, \mbox{Jegannarayanan Sivakasiulaganathan}, \mbox{Conor Quinn}, \mbox{Lavish Kumar}}
+\newcommand{\coursename}{COMP.5340 Compiler Construction}
+\newcommand{\assignment}{Assignment 6, Group 1}
+\newcommand{\submissiondate}{December 18, 2026}
+% -----------------------------------------------------
+
+\usepackage[top=1in,bottom=1in,left=1.1in,right=1.1in,headsep=0.3in]{geometry}
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Termes}[Ligatures={TeX,NoCommon},WordSpace={1,1,1.6}]
+\setmonofont{SourceCodePro}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-Semibold,
+  ItalicFont=*-RegularIt,Scale=0.86]
+\usepackage{microtype}
+\UseMicrotypeSet[protrusion]{alltext-nott}   % no margin protrusion for code
+\usepackage{setspace}
+\setstretch{1.15}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\usepackage{booktabs,tabularx,array,ragged2e}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt,leftmargin=1.5em,before=\RaggedRight}   % ragged: long code does not stretch spaces
+\usepackage{listings}
+\usepackage[labelfont=bf,labelsep=period,justification=RaggedRight,singlelinecheck=false,font=small,skip=5pt]{caption}
+\captionsetup[table]{position=top}
+\captionsetup[figure]{position=bottom}
+\usepackage{titlesec}
+\usepackage{placeins}   % \FloatBarrier keeps tables in their subsection
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage[hidelinks,bookmarksopen,pdfdisplaydoctitle]{hyperref}
+\usepackage{bookmark}
+\hypersetup{
+  pdftitle={\reporttitle},
+  pdfauthor={\authors},
+  pdfsubject={\coursename, \assignment},
+  pdfkeywords={B-Minor; compiler; constant folding; algebraic simplification; dead code elimination}
+}
+
+% Headings: numbered, sentence case, black
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.75em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries\itshape}{\thesubsection}{0.75em}{}
+\titlespacing*{\section}{0pt}{16pt plus 3pt minus 2pt}{5pt}
+\titlespacing*{\subsection}{0pt}{11pt plus 3pt minus 2pt}{3pt}
+\bookmarksetup{numbered}
+
+% Inline code (never broken across lines) and rewrites: before -> after
+\newcommand{\code}[1]{\mbox{\texttt{#1}}}
+\newcommand{\pow}{\textasciicircum}
+\newcommand{\arr}{\nobreak\hskip 0.25em\ensuremath{\rightarrow}\hskip 0.25em plus 0.1em\relax}
+\newcommand{\rw}[2]{\mbox{\code{#1}\arr\code{#2}}}   % never split a rewrite
+
+% Code listings: monochrome, ruled above and below
+\lstdefinelanguage{bminor}{
+  morekeywords={function,integer,double,boolean,char,string,void,auto,array,if,else,for,return,print,true,false},
+  sensitive=true, morecomment=[l]{//}, morestring=[b]"
+}
+\lstset{
+  basicstyle=\ttfamily\small\setstretch{1.0},
+  keywordstyle=\bfseries,
+  commentstyle=\color{black!55},
+  stringstyle=\color{black!75},
+  columns=fullflexible, keepspaces=true, showstringspaces=false, upquote=true,
+  frame=tb, framerule=0.4pt, framesep=4pt, xleftmargin=0pt, xrightmargin=0pt,
+  aboveskip=6pt, belowskip=6pt
+}
+
+% Tables
+\newcommand{\tablefont}{\small\setstretch{1.05}\renewcommand{\arraystretch}{1.25}}
+\setlength{\tabcolsep}{6pt}
+\setlength{\textfloatsep}{14pt plus 3pt minus 3pt}
+\setlength{\intextsep}{12pt plus 3pt minus 3pt}
+\makeatletter\setlength{\@fptop}{0pt}\makeatother   % a page of floats starts at the top
+
+% Page style: running head and folio
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\footnotesize\itshape \shorttitle}
+\fancyhead[R]{\footnotesize \thepage\ / \pageref*{LastPage}}
+\fancypagestyle{first}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\footnotesize \thepage\ / \pageref*{LastPage}}}
+
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{0pt}
+\widowpenalty=10000
+\clubpenalty=10000
+\emergencystretch=3em
+\tolerance=1000
+\frenchspacing
+
+\begin{document}
+\thispagestyle{first}
+\pdfbookmark[0]{\reporttitle}{title}
+\begin{center}
+\setstretch{1.1}
+{\LARGE\bfseries \reporttitle\par}
+\vspace{12pt}
+{\normalsize \authors\par}
+\vspace{4pt}
+{\small \coursename\ \textbullet\ \assignment\ \textbullet\ \submissiondate\par}
+\end{center}
+\vspace{4pt}
+\noindent\rule{\textwidth}{0.4pt}
+\vspace{-6pt}
+\suppressfloats[t]
+
+\section{Overview}
+
+The \code{-O} option turns on optimization. The optimizer rewrites the abstract syntax tree (AST) before code generation. With \code{-{}-codegen} and \code{-{}-typecheck}, it runs after name resolution and type checking. With \code{-{}-print}, it runs without type checking, so the optimized program can be inspected.
+
+Two files implement the rewrites. The file \code{cfold.c} performs constant folding, algebraic simplification and double-negation removal. The file \code{dead\_branch\_elim.c} removes branches that can never run. One rewrite often enables another, so \code{main.c} repeats both passes until the AST stops changing (Figure~\ref{fig:pipeline}). The code generator is unchanged, with one exception: it always folds global initializers (Section~\ref{sec:fold}).
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[
+  stage/.style={draw,rounded corners=2pt,fill=black!4,minimum height=9mm,inner xsep=7pt,font=\small,align=center},
+  pass/.style={draw,rounded corners=2pt,fill=white,minimum height=7mm,inner xsep=6pt,font=\small\ttfamily},
+  flow/.style={-{Stealth[length=2.2mm]},semithick},
+  node distance=6mm and 8mm]
+  \node[stage] (parse) {Parse};
+  \node[stage,right=of parse] (check) {Resolve and type check\\[-2pt]{\footnotesize (not for \code{-{}-print})}};
+  \coordinate[right=12mm of check] (gap);
+  \node[pass,anchor=north west] (dead) at ([yshift=-1.25mm]gap) {dead\_branch\_elim.c};
+  \node[pass,above=2.5mm of dead] (fold) {cfold.c};
+  \node[draw,dashed,rounded corners=3pt,inner sep=6pt,fit=(fold)(dead),
+        label={[font=\footnotesize]above:{\code{-O}: repeat until no change}}] (opt) {};
+  \node[stage,right=of opt] (out) {Code generation\\[-2pt]{\footnotesize or \code{-{}-print}}};
+  \draw[flow] (parse) -- (check);
+  \draw[flow] (check) -- (check -| opt.west);
+  \draw[flow] (opt.east |- out) -- (out);
+\end{tikzpicture}
+\caption{Compilation stages. With \code{-O}, both passes repeat until the AST stops changing.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Usage}
+
+Add \code{-O} to the command line to optimize. Use \code{-{}-print -O} to see the program after all rewrites. Two \code{make} targets test and measure the optimizer.
+
+\begin{lstlisting}[language=sh,morecomment={[l]\#},basicstyle=\ttfamily\footnotesize\setstretch{1.0}]
+./bminor --codegen program.bminor program.s -O   # optimized assembly
+./bminor --print program.bminor -O               # the program after -O
+make test_opt                                    # all tests with -O (see Section 4)
+make opt_report                                  # instructions generated with and without -O
+\end{lstlisting}
+
+\section{Optimizations}
+
+\subsection{Constant folding}
+\label{sec:fold}
+
+An operator whose operands are all literals is replaced by its result. Table~\ref{tab:fold} lists the folded cases. Unary minus, unary plus and \code{\pow} are folded only for integers, so \code{-1.5} and \code{2.0 \pow{} 3} stay as they are. String comparisons are not folded.
+
+\begin{table}[!htb]
+\caption{Constant folding. Each expression is replaced by the result on its right.}
+\label{tab:fold}
+\tablefont
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash}X l l@{}}
+\toprule
+\textbf{Case} & \textbf{Expression} & \textbf{Result} \\
+\midrule
+Integer arithmetic & \code{2 * 3 + 14}, \code{(10 - 4) / 2}, \code{-(3 + 4)} & \code{20}, \code{3}, \code{-7} \\
+ & \code{+5}, \code{7 \% 3}, \code{2 \pow{} 10} & \code{5}, \code{1}, \code{1024} \\
+Double arithmetic & \code{1.5 + 2.25}, \code{7.0 / 2.0} & \code{3.75}, \code{3.5} \\
+Comparison of two literals of the same kind (integer, character, boolean or double) & \code{1 < 2}, \code{\textquotesingle{}a\textquotesingle{} == \textquotesingle{}b\textquotesingle{}} & \code{true}, \code{false} \\
+Logical negation & \code{!true} & \code{false} \\
+\code{\&\&} and \code{||} with a literal left operand & \code{true \&\& b}, \code{false \&\& f()}, \code{true || f()} & \code{b}, \code{false}, \code{true} \\
+Parentheses around a literal, a name or another parenthesized expression & \code{(5)}, \code{(x)}, \code{((x))} & \code{5}, \code{x}, \code{x} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+If the left operand of \code{\&\&} or \code{||} decides the result, the right operand is removed. This matches short-circuit evaluation: in \code{false \&\& f()}, \code{f} is not called at run time either.
+
+A folded value must equal the value the program computes at run time. The folder follows these rules:
+
+\begin{itemize}
+  \item Integer arithmetic wraps around like the hardware, because it is done on unsigned 64-bit values: \rw{9223372036854775807 + 1}{-9223372036854775808}.
+  \item Division and modulo are not folded if they would trap at run time, as in \code{1 / 0} and \code{LLONG\_MIN / -1}.
+  \item Integer division and modulo round toward zero, like the \code{idivq} instruction: \rw{7 \% -3}{1}.
+  \item Integer exponentiation matches the loop that the code generator emits. An exponent of zero or less gives \code{1}: \rw{2 \pow{} -1}{1}.
+  \item A folded double is written with 17 significant digits, which represent it exactly: \rw{0.1 + 0.2}{0.30000000000000004}. Double division by zero, as in \code{1.0 / 0.0}, is not folded. Comparisons with NaN are not folded either. A result that overflows to infinity is still folded, because it equals the run-time value.
+  \item Global initializers are folded even without \code{-O}, so they can go directly into the \code{.data} section. For example, \code{g: integer = 2 * 3 - 7;} becomes \code{.quad -1}.
+\end{itemize}
+
+\FloatBarrier
+\subsection{Algebraic simplification}
+
+Some operators can be removed even if one operand is a name with an unknown value. Table~\ref{tab:identities} lists these rewrites. They apply only when both operands are names or literals.
+
+\begin{table}[!htb]
+\caption{Algebraic identities. Here, \code{x} is a name or a literal.}
+\label{tab:identities}
+\tablefont
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash}X l@{}}
+\toprule
+\textbf{Expression} & \textbf{Result} \\
+\midrule
+\code{x + 0}, \code{0 + x}, \code{x - 0}, \code{x * 1}, \code{1 * x}, \code{x / 1}, \code{x \pow{} 1} & \code{x} \\
+\code{x * 0}, \code{0 * x}, \code{x \% 1} & \code{0} \\
+\code{x - 0.0}, \code{x * 1.0}, \code{1.0 * x}, \code{x / 1.0} (doubles) & \code{x} \\
+\code{x \pow{} 2} & \code{x * x} (one multiplication instead of a loop) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Any other operand is left alone, such as a call, an array element, \code{x++} or \code{(x + 1)}. Calls in particular can have side effects: in \code{f() * 0} and \code{f() + 0}, \code{f} must still be called. Some rewrites look like identities but would change the result, so they are not applied:
+
+\begin{itemize}
+  \item \code{0 - x} equals \code{-x}, not \code{x}.
+  \item \code{0 / x} traps when \code{x} is zero.
+  \item \code{0 \pow{} x} equals \code{1} when \code{x} is zero or negative.
+  \item \code{x + 0.0} yields \code{0.0} rather than \code{-0.0} when \code{x} is \code{-0.0}.
+  \item \code{x * 0.0} yields NaN when \code{x} is NaN or infinite.
+  \item \code{0.0 / x} yields NaN when \code{x} is \code{0.0}.
+\end{itemize}
+
+\FloatBarrier
+\subsection{Double negation}
+
+Two consecutive negations cancel: \rw{-(-x)}{x} and \rw{!(!b)}{b}. This also works through parentheses: \rw{((-(-x)))}{x} and \rw{!(!(!b))}{!b}. The operand is kept, so a call inside it still runs: \rw{-(-g())}{g()}.
+
+\FloatBarrier
+\subsection{Dead branch elimination}
+
+When the condition of an \code{if} or \code{for} statement is a literal, the optimizer removes code that can never run (Table~\ref{tab:dead}). Because the passes repeat, this also covers conditions that become literals only after folding, such as \code{if (1 < 2)} and \code{if (false \&\& f())}.
+
+\begin{table}[!htb]
+\caption{Dead branch elimination. \code{A}, \code{B} and \code{body} are statements; \code{init} and \code{next} are expressions.}
+\label{tab:dead}
+\tablefont
+\begin{tabularx}{\textwidth}{@{}l >{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{Statement} & \textbf{Result} \\
+\midrule
+\code{if (true) A else B} & \code{A} \\
+\code{if (false) A else B} & \code{B} \\
+\code{if (false) A} & An empty block \\
+\code{for (init; false; next) body} & \code{init}, because \code{body} and \code{next} never run (an empty block if there is no \code{init}) \\
+\code{for (init; true; next) body} & \code{for (init; ; next) body} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\FloatBarrier
+\subsection{Combined example}
+
+Figure~\ref{fig:example} shows several rewrites applied to the body of a \code{main} function. In this program, \code{f} is a function that returns an integer. Both versions print the same output.
+
+\begin{figure}[!t]
+\centering
+\begin{minipage}[t]{0.485\textwidth}
+\begin{lstlisting}[language=bminor,basicstyle=\ttfamily\footnotesize\setstretch{1.0},title={\footnotesize\itshape\strut Before}]
+x: integer = 3;
+print -(3 + 4), " ", 7 % -3, " ", x * 1, "\n";
+if (1 < 2) {
+    print x ^ 2, "\n";
+}
+if (false && f() == 1) {
+    print "never\n";
+}
+for (x = 0; false; x++) {
+    print x;
+}
+return -(-x);
+\end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\textwidth}
+\begin{lstlisting}[language=bminor,basicstyle=\ttfamily\footnotesize\setstretch{1.0},title={\footnotesize\itshape\strut After (as shown by \code{-{}-print -O})},showlines=true]
+x: integer = 3;
+print -7, " ", 1, " ", x, "\n";
+{
+    print x * x, "\n";
+}
+{
+}
+x = 0;
+return x;
+
+
+
+\end{lstlisting}
+\end{minipage}
+\caption{A function body before and after optimization. Both versions print \code{-7 1 3} and then \code{9}, and both return \code{0}.}
+\label{fig:example}
+\end{figure}
+
+\section{Testing}
+
+The command \code{make test\_opt} runs two sets of tests. First, it compiles every program in \code{tests/codegen} with \code{-O}. Each output must match the same \code{.expected} file that is used without \code{-O}. Second, every program in \code{tests/optimize} must produce its \code{.expected} output both without and with \code{-O}. In addition, the output of \code{-{}-print -O} must match the program's \code{.print} file exactly. This checks the rewrites themselves, not only their effect.
+
+\end{document}
