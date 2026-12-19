@@ -41,10 +41,25 @@
 \section*{Usage}
 
 \begin{lstlisting}
-./bminor --codegen program.bminor program.s -O   # optimized assembly
-./bminor --print program.bminor -O               # the program after -O (shows every rewrite)
-make test_opt                                    # tests with -O (optimize tests: without and with)
-make opt_report                                  # instructions generated with and without -O
+# Generate optimized assembly
+./bminor --codegen program.bminor program.s -O
+
+# Print the optimized AST
+./bminor --print program.bminor -O
+
+# Compile, link, and execute the B-minor test programs.
+# Compare their printed output and exit codes against the
+# corresponding .expected files (.expected files have print output and exit code expectation) to verify that optimization
+# does not change program behavior.
+#
+# Compare the program representation produced by --print -O
+# against the corresponding .print files to verify that
+# the expected optimization transformed the AST.
+make test_opt
+
+# Compare how many assembly instructions were eliminated for the test programs
+# compiled without and with -O
+make opt_report
 \end{lstlisting}
 
 \section*{Passes}
@@ -100,7 +115,7 @@ the name's value is unknown:
 \end{itemize}
 
 Function calls are left out because they can carry side effects. For example,
-in \verb|f() * 0| and \verb|f() + 0|, \verb|f| must still run. 
+in \verb|f() * 0| and \verb|f() + 0|, \verb|f| must still run.
 \subsection*{Double Negation}
 
 \verb|-(-x)| $\to$ \verb|x| and \verb|!(!b)| $\to$ \verb|b|, also through parentheses: \verb|((-(-x)))| $\to$ \verb|x|, \verb|!(!(!b))| $\to$ \verb|!b|, \verb|-(-g())| $\to$ \verb|g()| (the call still runs).
@@ -115,15 +130,5 @@ Once a condition is a literal, code that can never run is removed:
 	\item \verb|for (init; true; next) body| $\to$ \verb|for (init;; next) body|
 \end{itemize}
 
-\section*{Tests}
-
-\begin{itemize}
-    \item \verb|.expected| specifies the expected runtime output
-          and exit code, allowing tests to verify that optimization
-          preserves program behavior.
-    \item \verb|.print| specifies the expected AST representation
-          produced by \verb|--print -O|, allowing tests to verify
-          that the intended optimization rewrites are performed.
-\end{itemize}
 
 \end{document}
