@@ -1,0 +1,128 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{upquote}
+
+\lstset{
+    language=bash,
+    basicstyle=\small\ttfamily,
+    keywordstyle=\color{blue!70!black},
+    commentstyle=\color{gray},
+    breaklines=true,
+    breakatwhitespace=false,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    frame=single,
+    rulecolor=\color{gray!30},
+    backgroundcolor=\color{gray!5}
+}
+
+\title{A6: Code Improvement\\[0.5em]
+\large COMP.5340 Compiler Construction, Fall 2026 (Group 1)}
+\author{}
+\date{December 18, 2026}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{Group 1:} Hriddhiman Sardar, Adriano Marcelo Vilarga Corbelino II, Jegannarayanan Sivakasiulaganathan, Conor Quinn, Lavish Kumar
+
+\section*{Summary}
+
+\verb|-O| rewrites the AST before codegen (after typechecking) or before \verb|--print| (without typechecking). The rewrites live in \verb|cfold.c| (constant folding, algebraic identities, double negation) and \verb|dead_branch_elim.c|; \verb|main.c| repeats both passes until neither changes anything. Codegen is unchanged.
+
+\section*{Usage}
+
+\begin{lstlisting}
+./bminor --codegen program.bminor program.s -O   # optimized assembly
+./bminor --print program.bminor -O               # the program after -O (shows every rewrite)
+make test_opt                                    # tests with -O (optimize tests: without and with)
+make opt_report                                  # instructions generated with and without -O
+\end{lstlisting}
+
+\section*{Passes}
+
+\subsection*{Constant Folding}
+
+Operators whose operands are all literals become a literal:
+
+\begin{itemize}
+	\item Integers: \verb|2 * 3 + 14| $\to$ \verb|20|, \verb|(10 - 4) / 2| $\to$
+	      \verb|3|, \verb|-(3 + 4)| $\to$ \verb|-7|, \verb|+5| $\to$ \verb|5|,
+	      \verb|7 % 3| $\to$ \verb|1|, \verb|2 ^ 10| $\to$ \verb|1024|
+	\item Doubles: \verb|1.5 + 2.25| $\to$ \verb|3.75|, \verb|7.0 / 2.0| $\to$ \verb|3.5|
+	\item Comparisons of two literals of the same kind (integers, chars, booleans,
+	      doubles): \verb|1 < 2| $\to$ \verb|true|, \verb|'a' == 'b'| $\to$ \verb|false|
+	\item \verb|!| on a literal: \verb|!true| $\to$ \verb|false|
+	\item A literal left side decides \verb|&&| and \verb!||!: \verb|true && b| $\to$
+	      \verb|b|, \verb|false && f()| $\to$ \verb|false|, \verb!true || f()! $\to$
+	      \verb|true| (\verb|f| is not called, as at run time)
+	\item Parentheses around a literal, a name or another parenthesis: \verb|(5)| $\to$
+	      \verb|5|, \verb|(x)| $\to$ \verb|x|, \verb|((x))| $\to$ \verb|x|
+\end{itemize}
+
+The result must match what the program would compute at run time:
+
+\begin{itemize}
+	\item Integers wrap like the hardware (arithmetic on unsigned 64-bit values):
+	      \verb|9223372036854775807 + 1| $\to$ \verb|-9223372036854775808|
+	\item Division and modulo are not folded when they would trap (\verb|1 / 0|,
+	      \verb|LLONG_MIN / -1|)
+	\item \verb|/| and \verb|%| round toward zero like \verb|idivq|: \verb|7 % -3| $\to$ \verb|1|
+	\item Integer \verb|^| follows the generated loop: an exponent of 0 or less gives
+	      \verb|1| (\verb|2 ^ -1| $\to$ \verb|1|)
+	\item A folded double keeps 17 significant digits (\verb|0.1 + 0.2| $\to$
+	      \verb|0.30000000000000004|); \verb|1.0 / 0.0| and comparisons with NaN are not
+	      folded
+	\item Global initializers are always folded (even without \verb|-O|), so
+	      \verb|g: integer = 2 * 3 - 7;| can go straight into \verb|.data|
+	      (\verb|.quad -1|)
+\end{itemize}
+
+\subsection*{Algebraic Identities}
+
+When both operands are names or literals, the operator is removed even though
+the name's value is unknown:
+
+\begin{itemize}
+	\item \verb|x + 0|, \verb|0 + x|, \verb|x - 0|, \verb|x * 1|, \verb|1 * x|, \verb|x / 1|, \verb|x ^ 1| $\to$ \verb|x|
+	\item \verb|x * 0|, \verb|0 * x|, \verb|x % 1| $\to$ \verb|0|
+	\item Doubles: \verb|x - 0.0|, \verb|x * 1.0|, \verb|1.0 * x|, \verb|x / 1.0| $\to$
+	      \verb|x|
+	\item \verb|x ^ 2| $\to$ \verb|x * x| (one multiplication instead of the loop)
+\end{itemize}
+
+Function calls are left out because they can carry side effects. For example,
+in \verb|f() * 0| and \verb|f() + 0|, \verb|f| must still run. 
+\subsection*{Double Negation}
+
+\verb|-(-x)| $\to$ \verb|x| and \verb|!(!b)| $\to$ \verb|b|, also through parentheses: \verb|((-(-x)))| $\to$ \verb|x|, \verb|!(!(!b))| $\to$ \verb|!b|, \verb|-(-g())| $\to$ \verb|g()| (the call still runs).
+
+\subsection*{Dead Branch Elimination}
+
+Once a condition is a literal, code that can never run is removed:
+
+\begin{itemize}
+	\item \verb|if (true) A else B| $\to$ \verb|A|, \verb|if (false) A else B| $\to$ \verb|B|, \verb|if (false) A| $\to$ nothing
+	\item \verb|for (init; false; next) body| $\to$ \verb|init| (\verb|body| and \verb|next| never run); without \verb|init|, nothing
+	\item \verb|for (init; true; next) body| $\to$ \verb|for (init;; next) body|
+	\item Conditions that become literals only after folding go too: \verb|if (1 < 2)|,
+	      \verb|if (false && f())|
+\end{itemize}
+
+\section*{Tests}
+
+\begin{itemize}
+	\item \verb|make test_opt| runs every \verb|tests/codegen| program with \verb|-O| against the same \verb|.expected| as without \verb|-O|
+	\item Each \verb|tests/optimize| program must print its \verb|.expected| without and
+	      with \verb|-O|, and \verb|--print -O| must print exactly its \verb|.print|
+\end{itemize}
+
+\end{document}
