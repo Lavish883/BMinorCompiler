@@ -147,7 +147,6 @@ static bool cfold_node(struct expr* e) {
             // For x / 1, 0 / x
             if (is_l_leaf_node && is_r_leaf_node) {
                 if (is_right_integer && r->literal_value == 1) return become(e, l);
-                if (is_left_integer && l->literal_value == 0 && r->literal_value != 0) return to_integer(e, 0);
                 if (is_r_double && r->double_literal == 1.0) return become(e, l);
                 // 0.0 / x is not folded: it is NaN when x is 0 at run time
             }
